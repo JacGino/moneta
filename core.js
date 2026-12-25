@@ -1,0 +1,119 @@
+'use strict';
+const $=i=>document.getElementById(i),KEY='spend.v1',GHK='spend.gh.v1'; // same keys as the first Spending version, so its data carries over
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
+const day=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const rm=c=>(c<0?'−':'')+'RM '+(Math.abs(c)/100).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
+const uid=()=>'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const sum=a=>a.reduce((s,t)=>s+t.a,0);
+const DEF={items:{},rules:{},cfg:{u:0,name:'',cats:['Bills & Utilities','Food & Groceries','Transport','Debt Payment','Personal','Others'].map(n=>({n,b:0}))}};
+const GUESS=[[['Food & Groceries','Food'],/grab\s?food|foodpanda|shopee\s?food|mcd|mcdonald|kfc|pizza|burger|starbucks|zus|kopi|coffee|cafe|café|restoran|restaurant|kitchen|bakery|tealive|subway|secret recipe|kedai makan|food ?court/i],
+[['Transport'],/petronas|petron\b|shell|caltex|bhp|grab|parking|parkir|toll|touch ?n ?go|\btng\b|airasia|firefly|maswings|bolt|maxim/i],
+[['Food & Groceries','Groceries'],/everrise|emart|farley|h&l|mydin|aeon|lotus|giant|servay|ta kiong|boulevard|supermarket|mart\b|speedmart|kk super|7-?eleven|family ?mart|econsave|cold storage/i],
+[['Bills & Utilities','Bills'],/sesco|sarawak energy|syarikat air|water board|sains|unifi|telekom|maxis|celcom|digi|u ?mobile|hotlink|astro|coway|cuckoo|insurance|takaful|prudential|\baia\b|etiqa/i],
+[['Health','Personal'],/klinik|clinic|pharmacy|farmasi|watson|guardian|hospital|dental|caring/i],
+[['Fun','Entertainment','Personal'],/netflix|spotify|youtube|disney|steam|playstation|cinema|cinemax|\bgsc\b|\btgv\b|apple\.com|itunes/i],
+[['Shopping','Personal'],/shopee|lazada|tiktok|zalora|uniqlo|padini|h&m|ikea|mr\.? ?diy|\bdiy\b|sephora|amazon|popular|decathlon|parkson/i]];
+// Kinds of record (y): t transaction, a account, d debt, b bill, g goal. Transaction type (ty): e expense, i income, t transfer.
+const norm=t=>{if(t.x)return t;t.y||='t';if(t.y==='t'){t.ty||='e';t.t||='00:00';t.m||=''}return t};
+const okItem=t=>!!t&&(t.x||((t.y||'t')==='t'?/^\d{4}-\d\d-\d\d$/.test(t.d)&&Number.isFinite(t.a):typeof t.n==='string'));
+let db;try{db=JSON.parse(localStorage.getItem(KEY))}catch{}
+if(!db||!db.items||!db.cfg)db=structuredClone(DEF);
+db.rules||={};for(const i in db.items){if(okItem(db.items[i]))norm(db.items[i]);else delete db.items[i]}
+let gh=null;try{gh=JSON.parse(localStorage.getItem(GHK))}catch{}
+const K=y=>Object.values(db.items).filter(t=>!t.x&&t.y===y);
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch{toast('This device is out of storage. The last change was not saved.');return false}}
+function save(){persist();render();queueSync()}
+const put=o=>{o.u=Date.now();db.items[o.id]=o};
+const names=()=>db.cfg.cats.map(c=>c.n);
+const mkey=s=>String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').replace(/\b\d{3,}\b/g,'').trim();
+function guess(m){const r=db.rules[mkey(m)]?.c;if(r&&names().includes(r))return r;for(const[c,x]of GUESS)if(x.test(m)){const n=c.find(z=>names().includes(z));if(n)return n}return ''}
+// Match the card name sent by Wallet to an account or debt: first what the user chose before, then by name.
+function findAcc(k){if(!k)return'';const r=db.rules['@'+mkey(k)]?.c;if(r&&db.items[r]&&!db.items[r].x)return r;
+  const w=mkey(k),l=[...K('a'),...K('d')],hit=l.find(o=>mkey(o.n)===w)||l.find(o=>mkey(o.n)&&(w.includes(mkey(o.n))||mkey(o.n).includes(w)));return hit?hit.id:''}
+
+/* ---------- balances ---------- */
+const moved=(id,debt)=>{let v=0;for(const t of K('t')){if(t.acc===id)v+=t.ty==='i'?t.a:-t.a;if(t.to===id)v+=t.a}return debt?-v:v};
+const balance=o=>(o.open||0)+moved(o.id,o.y==='d');
+const total=y=>K(y).reduce((s,o)=>s+balance(o),0);
+const inMonth=(p,ty)=>K('t').filter(t=>t.ty===ty&&t.d.startsWith(p));
+const stepMonth=(s,n,dd)=>{const d=day(s),y=d.getFullYear(),m=d.getMonth()+n;return ymd(new Date(y,m,Math.min(dd||d.getDate(),new Date(y,m+1,0).getDate())))};
+// Next due date of a debt: moves on once a payment is recorded in the month before it.
+function debtDue(o){if(!o.day||balance(o)<=0)return'';const t=ymd(new Date());let d=stepMonth(t.slice(0,8)+'01',0,o.day);if(o.cr&&d<o.cr)d=stepMonth(d,1,o.day);
+  for(let n=0;n<3;n++){const from=stepMonth(d,-1,o.day);if(K('t').some(p=>p.to===o.id&&p.d>from&&p.d<=(d<t?t:d)))d=stepMonth(d,1,o.day);else break}return d}
+function upcoming(){return[...K('b').filter(b=>!b.done).map(b=>({id:b.id,n:b.n,a:b.a,d:b.next,bill:1,c:b.c})),...K('d').map(o=>({id:o.id,n:o.n,a:Math.min(o.min||balance(o),balance(o)),d:debtDue(o)})).filter(o=>o.d)].sort((a,b)=>a.d.localeCompare(b.d))}
+function summary(){const p=ymd(new Date()).slice(0,7),i=sum(inMonth(p,'i')),e=sum(inMonth(p,'e')),b=db.cfg.cats.reduce((s,c)=>s+(c.b||0),0),be=sum(inMonth(p,'e').filter(t=>db.cfg.cats.some(c=>c.b&&c.n===t.c))),n=upcoming()[0];
+  return`Available this month: ${rm(i-e)}. Income ${rm(i)}, expenses ${rm(e)}.`+(b?` ${b<be?'Over budget by':'Budget left:'} ${rm(Math.abs(b-be))}.`:'')+(K('a').length?` In your accounts: ${rm(total('a'))}.`:'')+(K('d').length?` Debt: ${rm(total('d'))}.`:'')+(n?` Next bill: ${n.n}, ${rm(n.a)}, due ${day(n.d).toLocaleDateString('en-MY',{day:'numeric',month:'long'})}.`:'')}
+
+/* ---------- reading what Shortcuts sends ---------- */
+function money(s){
+  let m=String(s).match(/\d[\d.,\s\u00a0]*\d|\d/);if(!m)return 0;
+  let n=m[0].replace(/[\s\u00a0]/g,'');
+  if(/,\d{1,2}$/.test(n))n=n.replace(/\./g,'').replace(',','.');else n=n.replace(/,/g,'');
+  const v=Math.round(parseFloat(n)*100);return isFinite(v)?v:0}
+const FX=/\b(SGD|USD|EUR|GBP|IDR|THB|BND|AUD|JPY|CNY|HKD|TWD|KRW|INR|PHP|VND|NZD)\b|S\$|US\$|B\$|[$€£¥฿₩]/i;
+function parse(text){
+  text=String(text||'').trim();
+  if(!text||/\b(TAC|OTP|one[- ]time|verification code|kod pengesahan)\b/i.test(text))return null;
+  let amt=0,mer='',card='',f='',ty='e';
+  // "[Atome Card] You spent RM20 at ...": the name in brackets says which card or PayLater an app notification is about.
+  const tag=text.match(/^\[([^\]\n]{1,40})\]\s*/);if(tag){card=tag[1].trim();text=text.slice(tag[0].length);if(!text)return null}
+  if(text.includes('|')){
+    if(/^(\+|income\b)/i.test(text)){ty='i';text=text.replace(/^(\+|income:?)\s*/i,'')}
+    const p=text.split('|').map(s=>s.trim());amt=money(p[0]);mer=p[1]||'';card=p[2]||card;
+    const fx=!/RM|MYR/i.test(p[0])&&p[0].match(FX);
+    if(!amt)f='Amount missing, please fill it in';else if(fx)f='Paid in '+fx[0].toUpperCase()+', change to ringgit';
+    return{ty,amt,mer:mer||(ty==='i'?'Income':'Unknown'),card,f,note:''}
+  }
+  // Bank texts often start with "RM0.00" (the SMS fee), so take the first amount above zero.
+  for(const a of text.matchAll(/(?:RM|MYR)\s*(\d[\d,]*(?:\.\d{1,2})?)/gi))if(amt=money(a[1]))break;
+  if(/\b(received|credited|refund|diterima|dikreditkan|reversal)\b/i.test(text))ty='i';
+  const end='(?=\\s+(?:on|via|ref|using|pada|dated|with|from|to|melalui)\\b|[.,;](?:\\s|$)|\\s+\\d{1,2}[\\/-]\\d|\\n|$)';
+  const b=text.match(new RegExp((ty==='i'?'\\b(?:from|daripada|dari)':'\\b(?:at|to|kepada|di|pada)')+'\\s+(?!\\d|your\\b)(.+?)'+end,'i'));
+  if(b)mer=b[1].trim().slice(0,60);
+  f=!amt?'Amount not found, please check':ty==='i'?'Looks like money in, please check':/\b(due|overdue|remind(?:er)?|repay(?:ment)?|statement|instal?lment|bayaran balik|tertunggak)\b/i.test(text)?'May be a bill or repayment, not a purchase. Delete it if so':'Read from a message, please check';
+  return{ty,amt,mer:mer||(ty==='i'?'Money in':'Unknown'),card,f,note:text.slice(0,200)}}
+
+/* ---------- GitHub: newest edit of each item wins ---------- */
+const valid=o=>o&&typeof o.items==='object'&&o.items&&Array.isArray(o.cfg?.cats);
+const newer=(a,b)=>!b||a.u>b.u||(a.u===b.u&&JSON.stringify(a)>JSON.stringify(b));
+function merge(r){for(const[i,t]of Object.entries(r.items))if(okItem(t)&&newer(t,db.items[i]))db.items[i]=norm({...t,id:i});
+  for(const[k,v]of Object.entries(r.rules||{}))if(newer(v,db.rules[k]))db.rules[k]=v;
+  if((r.cfg.u||0)>(db.cfg.u||0))db.cfg=r.cfg}
+const canon=o=>JSON.stringify([Object.entries(o.items).sort((a,b)=>a[0]<b[0]?-1:1).map(([i,t])=>[i,t.u,!!t.x]),Object.entries(o.rules||{}).sort((a,b)=>a[0]<b[0]?-1:1).map(([k,v])=>[k,v.c]),o.cfg]);
+async function api(path,opt={},g=gh){let r;
+  try{r=await fetch('https://api.github.com/repos/'+g.repo+path,{cache:'no-store',...opt,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+g.tok,...(opt.headers||{})}})}
+  catch{throw Object.assign(Error('Offline. Changes are saved here and will sync later.'),{s:0})}
+  if(!r.ok)throw Object.assign(Error({401:'GitHub did not accept the token. It may have expired.',403:'The token needs Contents and Issues set to “Read and write”.',404:'Repository not found, or the token cannot open it.',429:'GitHub is busy. Trying again later.'}[r.status]||'GitHub error '+r.status),{s:r.status});
+  return r}
+const b64=s=>{const b=new TextEncoder().encode(s);let o='';for(let i=0;i<b.length;i+=32768)o+=String.fromCharCode(...b.subarray(i,i+32768));return btoa(o)};
+const unb64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+async function pull(){let j;try{j=await(await api('/contents/data.json')).json()}catch(e){if(e.s===404)return{sha:null,data:null};throw e}
+  const txt=j.content&&j.encoding==='base64'?unb64(j.content):await(await api('/contents/data.json',{headers:{Accept:'application/vnd.github.raw+json'}})).text();
+  let data;try{data=JSON.parse(txt)}catch{}if(!valid(data))throw Error('data.json on GitHub is damaged. Nothing was overwritten.');return{sha:j.sha,data}}
+async function inbox(){const out=[];for(let p=1;p<=10;p++){const a=await(await api('/issues?state=open&per_page=100&page='+p)).json();out.push(...a.filter(i=>!i.pull_request&&i.title.trim().toLowerCase()==='spend'));if(a.length<100)break}return out}
+function take(i){const id='g'+i.id;if(db.items[id])return 0;const p=parse(i.body),at=new Date(i.created_at),u=Date.now();
+  if(!p){db.items[id]={id,x:1,u};return 0}
+  const t={id,y:'t',ty:p.ty,a:p.amt,m:p.mer,c:p.ty==='i'?'':guess(p.mer),d:ymd(at),t:hm(at),k:p.card,acc:findAcc(p.card),n:p.note,f:p.f,u};
+  if(p.amt&&K('t').some(o=>o.a===p.amt&&o.ty===p.ty&&Math.abs(new Date(o.d+'T'+o.t)-at)<6e5))t.f='Same amount within 10 minutes, may be a duplicate';
+  db.items[id]=t;return 1}
+let busy=false,again=false,qt;
+function queueSync(){if(gh){$('status').textContent='Saved here, syncing soon';clearTimeout(qt);qt=setTimeout(sync,1500)}}
+async function sync(){if(!gh)return;if(busy){again=true;return}busy=true;$('status').textContent='Syncing…';let got=0;
+  try{const box=await inbox();
+    for(let n=0;;n++){const{sha,data}=await pull();if(data)merge(data);
+      box.sort((a,b)=>a.id-b.id).forEach(i=>got+=take(i));
+      if(!persist())throw Error('This device is out of storage.');render();
+      if(data&&canon(data)===canon(db))break;
+      try{await api('/contents/data.json',{method:'PUT',body:JSON.stringify({message:'Update MONETA',content:b64(JSON.stringify(db)),...(sha?{sha}:{})})});break}
+      catch(e){if((e.s===409||e.s===422)&&n<3)continue;throw e}}
+    // Close a message only once its payment is safely stored on GitHub.
+    for(const i of box)await api('/issues/'+i.number,{method:'PATCH',body:JSON.stringify({state:'closed'})});
+    await putSummary();$('status').textContent='Synced at '+hm(new Date());if(got)toast(got+(got===1?' new payment':' new payments')+' from Shortcuts');
+  }catch(e){$('status').textContent=e.message;render()}
+  busy=false;if(again){again=false;sync()}}
+// A short text file that the "Check balance" shortcut reads aloud.
+async function putSummary(){const s=summary();try{if(localStorage.getItem('spend.sum')===s)return;let sha;try{sha=(await(await api('/contents/summary.txt')).json()).sha}catch(e){if(e.s!==404)throw e}
+  const at=new Date().toLocaleDateString('en-MY',{day:'numeric',month:'long'})+', '+hm(new Date());
+  await api('/contents/summary.txt',{method:'PUT',body:JSON.stringify({message:'Update summary',content:b64(s+' As of '+at+'.'),...(sha?{sha}:{})})});localStorage.setItem('spend.sum',s)}catch{/* tried again at the next sync */}}

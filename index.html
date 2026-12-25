@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>MONETA</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MONETA">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F7F5EF">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="leaf" viewBox="0 0 24 24"><path d="M21 2C10 3 3 8 3.200 15.500c0 2 .5 3.600 1.300 5C7 13 12 7.500 21 2z" style="fill:var(--light)"/><path d="M21 2C13.500 8 8.500 13.500 6 21.800 16.500 22.500 21.500 14 21 2z" style="fill:var(--sage)"/></symbol></svg>
+<aside class="side"><a class="brand" href="#overview"><svg><use href="#leaf"/></svg><span>MONETA</span></a><nav id="nav" aria-label="Main"></nav><button class="nv" data-act="settings" id="sideset"></button></aside>
+<div class="page">
+ <header class="mob"><a class="brand" href="#overview"><svg><use href="#leaf"/></svg><span>MONETA</span></a><div class="hb" id="hb1"></div></header>
+ <header class="head"><div><h1 id="title"></h1><p class="soft" id="subt"></p></div><button class="monthb" id="monthb" data-act="month"></button><div class="hb desk" id="hb2"></div></header>
+ <main id="view"></main>
+ <p class="soft syncline"><span id="status" role="status"></span> <button class="link" data-act="sync">Sync now</button></p>
+</div>
+<nav class="tabs" id="tabs" aria-label="Main"></nav>
+<dialog id="dlg" aria-labelledby="dh"></dialog>
+<input type="file" id="resf" accept=".json,application/json" hidden>
+<div id="toast" role="status"></div>
+<script src="core.js"></script><script src="themes.js"></script><script src="app.js"></script>
+</body></html>
