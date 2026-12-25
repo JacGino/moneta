@@ -64,7 +64,7 @@ ol{padding-left:22px;margin:6px 0}li{margin:7px 0;overflow-wrap:anywhere}code{fo
 #toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:var(--ri);display:none;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 32px);z-index:9}#toast button{min-height:32px;text-decoration:underline}
 @media(max-width:389px){.tabs{left:8px;right:8px;gap:6px}.pill a{font-size:11.5px;letter-spacing:-.02em}.s-in .ic,.s-out .ic{width:26px;height:26px}.s-in .ic .i,.s-out .ic .i{width:16px;height:16px}.grid>.s-in,.grid>.s-out{padding-inline:12px}.s-in b,.s-out b{font-size:16px}}
 @media(max-width:360px){.bal .ic{display:none}.bal b{font-size:28px}.brand{font-size:19px}.s-in .ic,.s-out .ic{display:none}.dn{flex-direction:column;align-items:stretch}.ring{align-self:center}.pill a span{display:none}.seg,#view .seg button{border-radius:14px}.tabs{left:8px;right:8px;gap:6px}.tiles{gap:6px}.tiles a{font-size:13px}#view .seg button{font-size:13px}.two{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:699px){#view .seg button{font-size:14px;padding:0 2px}dialog{margin:auto 0 0;border-radius:var(--rc) var(--rc) 0 0}.o1{order:1}.o2{order:2}.o3{order:3}.o4{order:4}.o5{order:5}.o6{order:6}.o7{order:7}.o8{order:8}.o9{order:9}.o10{order:10}.sc .bt{width:100%}.sc .bt button{flex:1 1 auto}}
+@media(max-width:699px){#view .seg button{font-size:14px;padding:0 2px}.o1{order:1}.o2{order:2}.o3{order:3}.o4{order:4}.o5{order:5}.o6{order:6}.o7{order:7}.o8{order:8}.o9{order:9}.o10{order:10}.sc .bt{width:100%}.sc .bt button{flex:1 1 auto}}
 @media(min-width:700px){
  .mob,.tabs,.tiles,.addbig{display:none}.hb.desk{display:flex}.head{padding-top:calc(env(safe-area-inset-top) + 24px);flex-wrap:nowrap}.head>div:first-child{flex:1}
  body{display:grid;grid-template-columns:98px minmax(0,1fr)}.page{width:100%;padding-inline:20px max(20px,env(safe-area-inset-right));padding-bottom:30px}
@@ -77,15 +77,19 @@ ol{padding-left:22px;margin:6px 0}li{margin:7px 0;overflow-wrap:anywhere}code{fo
 @media(min-width:1100px){body{grid-template-columns:252px minmax(0,1fr)}.side{align-items:stretch;padding-inline:16px}.side .brand{padding-left:12px}.side .brand span,.side .nv span{display:inline}.page{padding-inline:28px;margin:0 auto}
  .grid>.w5{grid-column:span 5}.grid>.w7{grid-column:span 7}.grid>.w4,.grid>.w4.last{grid-column:span 4}.grid>.third{grid-column:span 4}}
 /* iPhone Duo (both screens) and iPad: cards use the full width and one vertical bar floats over them at the bottom right.
-   app.js sets .rr, .rl when there is room for every screen, and .away while scrolling down so amounts are never stuck behind the bar */
+   app.js sets .rr, .rl when there is room for every screen; fit() keeps card contents clear of the bar */
 .rr{--rw:52px;--sr:env(safe-area-inset-right,0px);--rx:max(10px,calc((var(--sr) - var(--rw))/2))}
 .rr body{display:block}.rr .side,.rr .hb.desk{display:none}.rr .mob{display:flex}.rr .head{padding-top:12px}.rl .tiles,.rl .addbig{display:none}
-.rr .page{margin:0 auto;padding-inline:max(12px,env(safe-area-inset-left)) 12px;padding-bottom:calc(96px + env(safe-area-inset-bottom))}.rl .page{padding-inline:max(18px,env(safe-area-inset-left)) 18px}
+.rr .page{margin:0 auto;padding-inline:max(12px,env(safe-area-inset-left)) 12px;padding-bottom:calc(18px + env(safe-area-inset-bottom))}.rl .page{padding-inline:max(18px,env(safe-area-inset-left)) 18px}
 .rr .mob,.rr .head{padding-right:max(0px,calc(var(--sr) - 6px))}.rr .in{padding-right:max(22px,var(--sr))}
 .rr .tabs{display:flex;flex-direction:column;align-items:center;width:var(--rw);left:auto;right:var(--rx);top:auto;bottom:calc(env(safe-area-inset-bottom) + 14px);gap:10px}
 .rr .pill{flex:none;flex-direction:column;width:100%;padding:4px;gap:2px;border-radius:calc(var(--rw)/2)}.rr .pill a{flex:none;width:100%;height:44px;border-radius:22px}.rr .pill span{display:none}.rr .tabs .fb{width:52px;height:52px}
-.rr .pill,.rr .tabs a.fb{transition:opacity .22s,transform .22s,visibility .22s;transform-origin:50% 100%}.rr.away .pill,.rr.away .tabs a.fb{opacity:0;visibility:hidden;transform:translateY(24px) scale(.9)}
-@media(min-height:640px){.rl{--rw:80px}.rl .pill a{height:52px;border-radius:24px;font-size:11.5px;letter-spacing:-.02em}.rl .pill span{display:block}.rl .pill{border-radius:34px;padding:6px 5px}.rl .tabs .fb{width:58px;height:58px}}
+@media(max-height:760px){.rl .pill a{height:40px}}
+#hseg{flex:1 1 128px;max-width:220px}#hseg button{font-size:14px;padding:0 10px}@media(max-width:699px){[data-tab=reports] .head>div:first-child{flex:1 0 100%}[data-tab=reports] .head{flex-wrap:wrap;gap:10px}#hseg{max-width:none}#hseg button{padding:0 4px;font-size:13px}[data-tab=reports] .monthb{padding:0 13px;font-size:14px}}@media(min-width:700px){#hseg{flex:0 0 190px;order:1}.monthb{order:2}.hb.desk{order:3}}
+@media(max-width:480px){.rr .s-in .ic,.rr .s-out .ic{display:none}.rr .s-in>div,.rr .s-out>div{padding-left:4px}.rr #view .seg button{font-size:12px;letter-spacing:-.02em}}
+dialog{margin:auto}
+@media(max-width:599px){dialog{margin:auto auto 0;border-radius:var(--rc) var(--rc) 0 0}}
+@media(max-width:480px){.rr .tiles a{font-size:12px;letter-spacing:-.02em}}
 /* From 700px up the page fills the whole window: full width, and the cards share all the height */
 @media(min-width:700px){
 .page{max-width:none!important;min-height:100dvh;display:flex;flex-direction:column;padding-bottom:12px}.head{padding-top:18px;padding-bottom:12px}
@@ -104,5 +108,5 @@ ol{padding-left:22px;margin:6px 0}li{margin:7px 0;overflow-wrap:anywhere}code{fo
 @media(min-width:1100px) and (max-width:1549px){.ov{grid-template-rows:auto minmax(min-content,1fr) minmax(min-content,1.1fr) auto auto}.ov.fr{grid-template-rows:auto auto minmax(min-content,1fr) minmax(min-content,1.1fr) auto auto}
 .ov>.cal{grid-column:span 12;display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,2.1fr) minmax(0,1.6fr) minmax(0,1.5fr);grid-template-rows:auto 1fr auto;column-gap:26px;row-gap:4px;align-items:start}.cal .clk{grid-row:1/3;align-self:center}.cal .wd{grid-column:2}.cal .dd{grid-column:2;grid-row:2/4}.cal .cd{grid-column:3;grid-row:1/4;border:0;padding:0}.cal .cm{grid-column:4}.cal .key2{grid-column:1;grid-row:3}}
 @media(min-width:1550px){.ov{grid-template-columns:repeat(12,minmax(0,1fr)) clamp(300px,19vw,400px)}.ov>.cal{grid-column:13;grid-row:1/-1;gap:12px}.clk b{font-size:clamp(40px,2.9vw,56px)}.ov>.sc,.ov>.o3{grid-column:1/13}.dd{flex:1.4;grid-template-rows:repeat(var(--r),minmax(36px,1fr))}.dd button{height:auto;max-height:64px}.cal .cd{flex:1;align-content:space-evenly;padding:12px 0 0}.cd h2{font-size:15px}}
-@media(min-width:700px){.rl .page{padding-bottom:calc(96px + env(safe-area-inset-bottom))}.rl[data-tab=overview] .page{padding-bottom:calc(12px + env(safe-area-inset-bottom))}.rl .ov .sc{padding-right:96px}.rl[data-tab=overview] .syncline{padding-right:96px}}
+@media(min-width:700px){.rl .page{padding-bottom:calc(14px + env(safe-area-inset-bottom))}.rl[data-tab=overview] .page{padding-bottom:calc(12px + env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

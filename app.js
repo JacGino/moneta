@@ -25,8 +25,8 @@ function txRow(t){const lost=t.ty==='e'&&!names().includes(t.c),ic=t.ty==='i'?'d
 function dueText(d){const n=Math.round((day(d)-day(ymd(new Date())))/864e5);return n<0?`Overdue since ${dshow(d)}`:n===0?'Due today':n===1?'Due tomorrow':`Due ${dshow(d)}`}
 const billRow=b=>`<button class="rw" data-act="${b.bill?'paybill':'paydebt'}" data-id="${esc(b.id)}" aria-label="Pay ${esc(b.n)}"><span class="ic">${ico(b.bill?/wi-?fi|unifi|maxis|digi|celcom|phone/i.test(b.n)?'bolt':catIco(b.c||''):'debt')}</span><span><b>${esc(b.n)}</b><span class="${b.d<ymd(new Date())?'flag':'soft'}">${dueText(b.d)}</span></span><span class="num">${rm(b.a)}</span></button>`;
 const byCat=p=>{const e=inMonth(p,'e'),o={};for(const t of e){const c=names().includes(t.c)?t.c:'Needs a category';o[c]=(o[c]||0)+t.a}return Object.entries(o).sort((a,b)=>b[1]-a[1])};
-function donut(p){const c=byCat(p),T=c.reduce((s,x)=>s+x[1],0);if(!T)return empty('No spending in this month yet.');let off=0;
-  return`<div class="dn"><div class="ring"><svg viewBox="0 0 42 42" aria-hidden="true">${c.map(([n,v])=>{const w=v/T*100,s=`<circle cx="21" cy="21" r="15.9155" fill="none" stroke="${colour(n)}" stroke-width="7" stroke-dasharray="${w} ${100-w}" stroke-dashoffset="${-off}"/>`;off+=w;return s}).join('')}</svg><div><b class="num">RM ${Math.round(T/100).toLocaleString('en-MY')}</b><span>Total spent</span></div></div><div class="leg">${c.map(([n,v])=>`<a href="#transactions" data-act="cat" data-c="${esc(n)}"><i style="background:${colour(n)}"></i><span>${esc(n)}</span><span class="num">${Math.round(v/T*100)}%</span><span class="num amt">${rm(v)}</span></a>`).join('')}</div></div>`}
+function donut(p){const c=byCat(p),T=c.reduce((s,x)=>s+x[1],0);if(!T)return empty(`No spending in this ${p.length<7?'year':'month'} yet.`);let off=0;
+  return`<div class="dn"><div class="ring"><svg viewBox="0 0 42 42" aria-hidden="true">${c.map(([n,v])=>{const w=v/T*100,s=`<circle cx="21" cy="21" r="15.9155" fill="none" stroke="${colour(n)}" stroke-width="7" stroke-dasharray="${w} ${100-w}" stroke-dashoffset="${-off}"/>`;off+=w;return s}).join('')}</svg><div><b class="num"${T>=1e6?` style="scale:${T>=1e7?.72:.84}"`:''}>RM ${Math.round(T/100).toLocaleString('en-MY')}</b><span>Total spent</span></div></div><div class="leg">${c.map(([n,v])=>`<a href="#transactions" data-act="cat" data-c="${esc(n)}"><i style="background:${colour(n)}"></i><span>${esc(n)}</span><span class="num">${Math.round(v/T*100)}%</span><span class="num amt">${rm(v)}</span></a>`).join('')}</div></div>`}
 // Bars with four even steps. series: [{l, on, act, v:[...], k:[class...]}]
 function bars(S,say){const mx=(Math.max(0,...S.flatMap(s=>s.v))||40000)/100,e=10**Math.floor(Math.log10(mx/4||1)),st=[1,2,2.5,5,10].map(k=>k*e).find(k=>k*4>=mx)||1,top=st*4;
   const yl=v=>v>=1000?(+(v/1000).toFixed(2))+'K':+v.toFixed(2);
@@ -87,7 +87,7 @@ goals(){const L=K('g');return`<div class="grid">${L.map(o=>{const r=o.a?o.s/o.a:
 reports(){const Y=rep==='year',p=Y?String(view.y):pre(),pp=Y?String(view.y-1):pre(view.y,view.m-1),i=sum(inMonth(p,'i')),e=sum(inMonth(p,'e')),was=Object.fromEntries(byCat(pp)),S=[];
   for(let m=0;m<12;m++){const q=pre(view.y,m);S.push({p:q,l:mon(q)[0],on:!Y&&m===view.m,v:[sum(inMonth(q,'i')),sum(inMonth(q,'e'))],k:['n','e']})}
   const shops={};for(const t of inMonth(p,'e')){const k=mkey(t.m);(shops[k]||=[t.m,0,0])[1]+=t.a;shops[k][2]++}
-  return`<div class="seg" style="max-width:320px;margin-bottom:14px"><button data-act="rep" data-k="month" aria-pressed="${!Y}">Month</button><button data-act="rep" data-k="year" aria-pressed="${Y}">Year</button></div><div class="grid">
+  return`<div class="grid">
   <section class="card stat s-in"><div><p>Income</p><b class="num">${rm(i)}</b></div></section><section class="card stat s-out"><div><p>Expenses</p><b class="num">${rm(e)}</b></div></section><section class="card stat bal s-bal"><div><p>${i-e<0?'Overspent':'Saved'}</p><b class="num">${rm(Math.abs(i-e))}</b>${i>0?`<p>${Math.round((i-e)/i*100)}% of income</p>`:''}</div></section>
   <section class="card">${hd(view.y+' month by month')}<p class="soft key"><i style="background:var(--sage)"></i> Income &nbsp; <i style="background:var(--terra)"></i> Expenses</p>${bars(S,s=>mon(s.p,{month:'long'})+': income '+rm(s.v[0])+', expenses '+rm(s.v[1]))}</section>
   <section class="card h donut">${hd('By category')}${donut(p)}</section>
@@ -104,13 +104,12 @@ function list(){const box=$('txl');if(!box)return;const q=F.q.trim().toLowerCase
 function device(){const s=Math.min(screen.width,screen.height),l=Math.max(screen.width,screen.height),touch=navigator.maxTouchPoints>0&&(matchMedia('(pointer:coarse)').matches||/^Mac|^iP/.test(navigator.platform)),
   side=touch&&!(s<500&&l/s>=1.8),c=document.documentElement.classList,was=c.contains('rr')+'|'+c.contains('rl');c.toggle('rr',side);c.toggle('rl',side&&innerWidth>=600);return was!==c.contains('rr')+'|'+c.contains('rl')}
 addEventListener('resize',()=>{if(device())render();else render()});
-// The bar floats over the cards, so it steps aside while scrolling down and returns when scrolling up.
-let lastY=0;addEventListener('scroll',()=>{const y=Math.max(0,Math.min(scrollY,document.documentElement.scrollHeight-innerHeight));if(Math.abs(y-lastY)<6)return;document.documentElement.classList.toggle('away',y>lastY&&y>20);lastY=y},{passive:true});
-// A short page whose cards reach the bar still gets enough room to scroll it aside.
-function fit(){const g=document.querySelector('.page'),c=document.documentElement,G=document.querySelector('#view>.grid:not(.ov)');
+// The bar always stays on screen. Cards still run full width under it, but their contents stop just before it, so no amount is hidden.
+function fit(){const c=document.documentElement,G=document.querySelector('#view>.grid:not(.ov)');
+  for(const e of document.querySelectorAll('#view .card,.syncline'))e.style.paddingRight='';for(const e of document.querySelectorAll('.tiles,.addbig'))e.style.marginRight='';
+  if(c.classList.contains('rr')){const L=$('tabs').getBoundingClientRect().left;for(const e of document.querySelectorAll('#view .card,.syncline')){const r=e.getBoundingClientRect().right;if(r>L)e.style.paddingRight=Math.ceil(r-L+8)+'px'}for(const e of document.querySelectorAll('.tiles,.addbig')){const r=e.getBoundingClientRect().right;if(e.offsetWidth&&r>L)e.style.marginRight=Math.ceil(r-L+8)+'px'}}
   // On the other screens the last row of cards stretches down to the bottom of the window.
-  if(G){G.style.gridTemplateRows='';if(innerWidth>=700){const n=new Set([...G.children].map(e=>e.offsetTop)).size;if(n)G.style.gridTemplateRows='auto '.repeat(n-1)+'1fr'}}
-  g.style.minHeight='';if(c.classList.contains('rr')&&$('view').getBoundingClientRect().bottom+scrollY>$('tabs').getBoundingClientRect().top&&c.scrollHeight<innerHeight+100)g.style.minHeight=innerHeight+100+'px'}
+  if(G){G.style.gridTemplateRows='';if(innerWidth>=700){const n=new Set([...G.children].map(e=>e.offsetTop)).size;if(n)G.style.gridTemplateRows='auto '.repeat(n-1)+'1fr'}}}
 function render(){now=new Date();applyTheme();device();document.documentElement.dataset.tab=tab();const t=tab();
   const hb=desk=>`${desk?`<button data-act="add" class="pri btn">${ico('plus')}Add</button><button data-act="search" aria-label="Search">${ico('search')}</button>`:''}<button data-act="alerts" class="${alerts().length?'dot':''}" aria-label="Alerts">${ico('bell')}</button><button data-act="settings" aria-label="Settings"><span class="ava">${esc((db.cfg.name||'').split(/\s+/).filter(Boolean).map(x=>x[0]).slice(0,2).join('').toUpperCase())||ico('user')}</span></button>`;
   $('hb1').innerHTML=hb(0);$('hb2').innerHTML=hb(1);
@@ -118,9 +117,10 @@ function render(){now=new Date();applyTheme();device();document.documentElement.
   const main4=['overview','transactions','budgets','reports'],all8=document.documentElement.classList.contains('rl'),sub=!all8&&!main4.includes(t),tb=x=>`<a href="#${x}" aria-label="${NAME(x)}" ${x===t?'aria-current="page"':''}>${ico(x)}<span>${x==='transactions'?'Activity':NAME(x)}</span></a>`;
   $('tabs').innerHTML=(sub?`<a class="fb" href="#overview" aria-label="Back to Overview">${ico('back')}</a>`:'')+`<div class="pill ${sub?'min':''}">${(all8?TABS:main4).map(tb).join('')}</div><button class="fb pri" data-act="add" aria-label="Add transaction">${ico('plus')}</button>`;
   $('title').textContent=NAME(t);$('subt').textContent=SUB[t];document.title='MONETA '+NAME(t);
-  $('monthb').hidden=!['overview','transactions','budgets','reports'].includes(t);$('monthb').innerHTML=ico('bills')+(t==='reports'&&rep==='year'?view.y:mon(pre(),{month:'long',year:'numeric'}))+ico('chev');
+  $('monthb').hidden=!['overview','transactions','budgets','reports'].includes(t);$('monthb').innerHTML=ico('bills')+(t==='reports'&&rep==='year'?view.y:mon(pre(),{month:t==='reports'&&innerWidth<700?'short':'long',year:'numeric'}))+ico('chev');
+  $('hseg').hidden=t!=='reports';$('hseg').innerHTML=[['month','Month'],['year','Year']].map(([k,l])=>`<button data-act="rep" data-k="${k}" aria-pressed="${rep===k}">${l}</button>`).join('');
   if(!(t==='transactions'&&document.activeElement?.id==='q'))$('view').innerHTML=V[t]();list();if(!gh)$('status').textContent='Saved on this device only.';fit()}
-addEventListener('hashchange',()=>{render();scrollTo(0,0);lastY=0;document.documentElement.classList.remove('away')});
+addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 $('view').addEventListener('input',e=>{if(e.target.id==='q'){F.q=e.target.value;list()}});
 $('view').addEventListener('change',e=>{if(e.target.id==='fc'){F.c=e.target.value;list()}if(e.target.id==='fa'){F.acc=e.target.value;list()}});
 
