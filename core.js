@@ -66,6 +66,12 @@ function parse(text){
     if(!amt)f='Amount missing, please fill it in';else if(fx)f='Paid in '+fx[0].toUpperCase()+', change to ringgit';
     return{ty,amt,mer:mer||(ty==='i'?'Income':'Unknown'),card,f,note:''}
   }
+  // UOB: "Thank you for using your UOB Card ending 1234 @ SHOP for MYR 10.00 15/12 17:03". A known format, so it needs no checking.
+  const uob=text.match(/using your UOB Card(?: ending \d+)?\s*@\s*(.+?)\s+for\s+([A-Z]{3})\s*(\d[\d,]*(?:\.\d{1,2})?)/i);
+  if(uob){const my=/^(MYR|RM)$/i.test(uob[2]);return{ty:'e',amt:money(uob[3]),mer:uob[1].replace(/^(WL|SP|SQ|TST|PP)\s*\*\s*/i,'').trim().slice(0,60)||'Unknown',card:card||'UOB Card',f:my?'':'Paid in '+uob[2].toUpperCase()+', change to ringgit',note:''}}
+  // UOB: "Payment of MYR 10.00 is received from NAME to your UOB A/C or Card ending 1234". A card payment lowers the debt; its purchases were already counted.
+  const paid=text.match(/Payment of (?:MYR|RM)\s*(\d[\d,]*(?:\.\d{1,2})?) is received from .+? to your UOB A\/C or Card/i);
+  if(paid){card=card||'UOB Card';return{ty:'t',amt:money(paid[1]),mer:card+' payment',card,f:'Choose the account you paid from',note:''}}
   // Bank texts often start with "RM0.00" (the SMS fee), so take the first amount above zero.
   for(const a of text.matchAll(/(?:RM|MYR)\s*(\d[\d,]*(?:\.\d{1,2})?)/gi))if(amt=money(a[1]))break;
   if(/\b(received|credited|refund|diterima|dikreditkan|reversal)\b/i.test(text))ty='i';
@@ -93,14 +99,15 @@ async function pull(){let j;try{j=await(await api('/contents/data.json')).json()
   const txt=j.content&&j.encoding==='base64'?unb64(j.content):await(await api('/contents/data.json',{headers:{Accept:'application/vnd.github.raw+json'}})).text();
   let data;try{data=JSON.parse(txt)}catch{}if(!valid(data))throw Error('data.json on GitHub is damaged. Nothing was overwritten.');return{sha:j.sha,data}}
 async function inbox(){const out=[];for(let p=1;p<=10;p++){const a=await(await api('/issues?state=open&per_page=100&page='+p)).json();out.push(...a.filter(i=>!i.pull_request&&i.title.trim().toLowerCase()==='spend'));if(a.length<100)break}return out}
+let blank=0; // messages that arrived with nothing in them, so the user can be told what to fix
 function take(i){const id='g'+i.id;if(db.items[id])return 0;const p=parse(i.body),at=new Date(i.created_at),u=Date.now();
-  if(!p){db.items[id]={id,x:1,u};return 0}
-  const t={id,y:'t',ty:p.ty,a:p.amt,m:p.mer,c:p.ty==='i'?'':guess(p.mer),d:ymd(at),t:hm(at),k:p.card,acc:findAcc(p.card),n:p.note,f:p.f,u};
+  if(!p){if(!String(i.body||'').trim())blank++;db.items[id]={id,x:1,u};return 0}
+  const t={id,y:'t',ty:p.ty,a:p.amt,m:p.mer,c:p.ty==='e'?guess(p.mer):'',d:ymd(at),t:hm(at),k:p.card,acc:p.ty==='t'?'':findAcc(p.card),to:p.ty==='t'?findAcc(p.card):'',n:p.note,f:p.f,u};
   if(p.amt&&K('t').some(o=>o.a===p.amt&&o.ty===p.ty&&Math.abs(new Date(o.d+'T'+o.t)-at)<6e5))t.f='Same amount within 10 minutes, may be a duplicate';
   db.items[id]=t;return 1}
 let busy=false,again=false,qt;
 function queueSync(){if(gh){$('status').textContent='Saved here, syncing soon';clearTimeout(qt);qt=setTimeout(sync,1500)}}
-async function sync(){if(!gh)return;if(busy){again=true;return}busy=true;$('status').textContent='Syncing…';let got=0;
+async function sync(){if(!gh)return;if(busy){again=true;return}busy=true;$('status').textContent='Syncing…';let got=0;blank=0;
   try{const box=await inbox();
     for(let n=0;;n++){const{sha,data}=await pull();if(data)merge(data);
       box.sort((a,b)=>a.id-b.id).forEach(i=>got+=take(i));
@@ -110,7 +117,7 @@ async function sync(){if(!gh)return;if(busy){again=true;return}busy=true;$('stat
       catch(e){if((e.s===409||e.s===422)&&n<3)continue;throw e}}
     // Close a message only once its payment is safely stored on GitHub.
     for(const i of box)await api('/issues/'+i.number,{method:'PATCH',body:JSON.stringify({state:'closed'})});
-    await putSummary();$('status').textContent='Synced at '+hm(new Date());if(got)toast(got+(got===1?' new payment':' new payments')+' from Shortcuts');
+    await putSummary();$('status').textContent=blank?'Synced, but a shortcut sent an empty message. In Shortcuts, set the Input of Run Shortcut to your Text.':'Synced at '+hm(new Date());if(got)toast(got+(got===1?' new payment':' new payments')+' from Shortcuts');
   }catch(e){$('status').textContent=e.message;render()}
   busy=false;if(again){again=false;sync()}}
 // A short text file that the "Check balance" shortcut reads aloud.
