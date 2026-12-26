@@ -39,12 +39,37 @@ const balance=o=>(o.open||0)+moved(o.id,o.y==='d');
 const total=y=>K(y).reduce((s,o)=>s+balance(o),0);
 const inMonth=(p,ty)=>K('t').filter(t=>t.ty===ty&&t.d.startsWith(p));
 const stepMonth=(s,n,dd)=>{const d=day(s),y=d.getFullYear(),m=d.getMonth()+n;return ymd(new Date(y,m,Math.min(dd||d.getDate(),new Date(y,m+1,0).getDate())))};
-// Next due date of a debt: moves on once a payment is recorded in the month before it.
-function debtDue(o){if(!o.day||balance(o)<=0)return'';const t=ymd(new Date());let d=stepMonth(t.slice(0,8)+'01',0,o.day);if(o.cr&&d<o.cr)d=stepMonth(d,1,o.day);
-  for(let n=0;n<3;n++){const from=stepMonth(d,-1,o.day);if(K('t').some(p=>p.to===o.id&&p.d>from&&p.d<=(d<t?t:d)))d=stepMonth(d,1,o.day);else break}return d}
-function upcoming(){return[...K('b').filter(b=>!b.done).map(b=>({id:b.id,n:b.n,a:b.a,d:b.next,bill:1,c:b.c})),...K('d').map(o=>({id:o.id,n:o.n,a:Math.min(o.min||balance(o),balance(o)),d:debtDue(o)})).filter(o=>o.d)].sort((a,b)=>a.d.localeCompare(b.d))}
-function summary(){const p=ymd(new Date()).slice(0,7),i=sum(inMonth(p,'i')),e=sum(inMonth(p,'e')),b=db.cfg.cats.reduce((s,c)=>s+(c.b||0),0),be=sum(inMonth(p,'e').filter(t=>db.cfg.cats.some(c=>c.b&&c.n===t.c))),n=upcoming()[0];
-  return`Available this month: ${rm(i-e)}. Income ${rm(i)}, expenses ${rm(e)}.`+(b?` ${b<be?'Over budget by':'Budget left:'} ${rm(Math.abs(b-be))}.`:'')+(K('a').length?` In your accounts: ${rm(total('a'))}.`:'')+(K('d').length?` Debt: ${rm(total('d'))}.`:'')+(n?` Next bill: ${n.n}, ${rm(n.a)}, due ${day(n.d).toLocaleDateString('en-MY',{day:'numeric',month:'long'})}.`:'')}
+// What was owed at the end of a given day.
+const owedAt=(o,d)=>balance(o)-K('t').reduce((s,t)=>t.d<=d?s:s+(t.acc===o.id?(t.ty==='i'?-t.a:t.a):0)-(t.to===o.id?t.a:0),0);
+// Next due date of a debt. Each month needs one payment: made on time, or late. The oldest month still unpaid stays due until it is paid,
+// so a missed payment never disappears when a new month starts. Months when nothing was owed are skipped.
+function debtDue(o){if(!o.day||balance(o)<=0)return'';const t=ymd(new Date()),m=t.slice(0,8)+'01',P=K('t').filter(p=>p.to===o.id&&p.d<=t).map(p=>p.d).sort();
+  let d=stepMonth(m,-3,o.day);while(o.cr?d<o.cr:d<t.slice(0,8))d=stepMonth(d,1,o.day);let from=stepMonth(d,-1,o.day);
+  for(let n=0;n<12;n++){const next=()=>{from=d;d=stepMonth(d,1,o.day)};
+    while(P.length&&P[0]<=from)P.shift();
+    if(P.length&&P[0]<=d){while(P.length&&P[0]<=d)P.shift();next();continue}
+    if(d>=t)break;
+    if(owedAt(o,from<o.cr?o.cr:from)<=0){next();continue}
+    if(P.length){const late=P.shift(),dd=d;next();for(let i=0;i<P.length;)P[i]<=late&&P[i]>dd?P.splice(i,1):i++;continue}
+    break}
+  return d}
+// How many payments have been missed, counting from the first unpaid date.
+function missed(d,every,dd){const t=ymd(new Date());let n=0;while(d&&d<t&&n<60){n++;if(every==='Once')break;d=stepMonth(d,every==='Yearly'?12:1,dd)}return n}
+function upcoming(){return[...K('b').filter(b=>!b.done).map(b=>({id:b.id,n:b.n,a:b.a,d:b.next,bill:1,c:b.c,every:b.every,dd:b.dd})),...K('d').map(o=>({id:o.id,n:o.n,a:Math.min(o.min||balance(o),balance(o)),d:debtDue(o),every:'Monthly',dd:o.day,max:balance(o)}))].filter(o=>o.d)
+  .map(o=>{const late=missed(o.d,o.every,o.dd);return{...o,late,over:Math.min(o.a*late,o.max??Infinity)}}).sort((a,b)=>a.d.localeCompare(b.d))}
+// Everything to pay from now to one month ahead, with overdue payments included.
+function toPay(){const t=ymd(new Date()),e=stepMonth(t,1);let all=0,n=0,over=0,late=0;
+  for(const b of upcoming()){let d=b.d,k=b.late;for(let i=0;i<b.late;i++)d=b.every==='Once'?'':stepMonth(d,b.every==='Yearly'?12:1,b.dd);if(d&&d<=e)k++;if(!k)continue;const v=Math.min(b.a*k,b.max??Infinity);all+=v;n+=k;over+=b.over;late+=b.late}
+  return{all,n,over,late}}
+// Available balance: what is in your accounts, minus what you owe. With no accounts yet, it is this month's income minus expenses.
+const linked=()=>K('a').length>0,available=p=>linked()?total('a')-total('d'):sum(inMonth(p,'i'))-sum(inMonth(p,'e'));
+// Budgets: the bank's minimum payment for each credit card and BNPL, and what has been paid towards it in a month.
+const cards=()=>K('d').filter(o=>o.k!=='Loan'),paidTo=(o,p)=>K('t').filter(t=>t.to===o.id&&t.d.startsWith(p)).reduce((s,t)=>s+t.a,0);
+// This month's minimum is never more than what was owed. Nothing owed means nothing to pay.
+const minDue=(o,p)=>p===ymd(new Date()).slice(0,7)?Math.max(0,Math.min(o.min||0,balance(o)+paidTo(o,p))):o.min&&(paidTo(o,p)||(o.cr||'')<=p+'-31')?o.min:0;
+function minimums(p){let need=0,paid=0;for(const o of cards()){const m=minDue(o,p);need+=m;paid+=Math.min(m,paidTo(o,p))}return{need,paid,left:need-paid}}
+function summary(){const p=ymd(new Date()).slice(0,7),i=sum(inMonth(p,'i')),e=sum(inMonth(p,'e')),ml=minimums(p).left,n=upcoming()[0];
+  return`Available balance: ${rm(available(p))}. This month: income ${rm(i)}, expenses ${rm(e)}.`+(ml?` Minimum payments left: ${rm(ml)}.`:'')+(K('a').length?` In your accounts: ${rm(total('a'))}.`:'')+(K('d').length?` Debt: ${rm(total('d'))}.`:'')+(n?` Next bill: ${n.n}, ${rm(n.a)}, due ${day(n.d).toLocaleDateString('en-MY',{day:'numeric',month:'long'})}.`:'')}
 
 /* ---------- reading what Shortcuts sends ---------- */
 function money(s){

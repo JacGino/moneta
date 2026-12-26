@@ -53,7 +53,7 @@ dialog{border:0;box-shadow:0 12px 36px rgb(var(--sh)/.2);padding:0;background:va
 .in{padding:20px 20px 22px}.card .act{margin-top:12px}.act{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}.act .pri{flex:1}
 details{border-top:1px solid var(--line);margin-top:14px}summary{min-height:50px;display:flex;align-items:center;font-weight:600;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"+";margin-left:auto;font-size:22px;color:var(--sage)}details[open]>summary::after{content:"–"}
 ol{padding-left:22px;margin:6px 0}li{margin:7px 0;overflow-wrap:anywhere}code{font:14px/1.4 ui-monospace,Menlo,monospace;background:var(--sub);padding:2px 5px;border-radius:5px;overflow-wrap:anywhere}.copy{min-height:34px;padding:0 14px;font-size:14px;background:var(--sub)}
-.bud{display:grid;grid-template-columns:minmax(0,1fr) 110px 44px;gap:8px;margin-top:8px}.bud button{padding:0}
+.bud{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;margin-top:8px}.bud button{padding:0}
 .th{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:10px}.th button{padding:8px;display:grid;gap:7px;border:var(--edge);background:var(--card);box-shadow:var(--fbtn);font-size:14px;text-align:center}.th [aria-pressed=true]{outline:3px solid var(--sage);outline-offset:1px;font-weight:600}.th span{height:54px;border-radius:17px;display:flex;align-items:center;justify-content:center;gap:6px;border:var(--edge)}.th i{width:22px;height:22px;border-radius:22px}.th i:first-child{width:34px;height:34px}
 .mg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.mg [aria-pressed=true]{background:var(--sage);color:#fff}
 .syncline{text-align:center;padding-top:16px}
@@ -125,3 +125,12 @@ dialog{margin:auto;width:min(560px,calc(100% - 2*max(12px,calc(var(--sr,0px) - 1
 @media(max-height:760px){.rl .pill a{height:40px}.rl .tabs{gap:8px}}
 /* Shorter screens: a slightly tighter form, so Save is in view without scrolling */
 @media(max-height:760px){#dlg .in{padding-block:14px 14px}#dlg .ch{margin-bottom:5px}#dlg .f{margin-top:7px}#dlg .f>span{margin-bottom:2px;font-size:13px;line-height:1.25}#dlg input:not([type=file]),#dlg select{min-height:43px}#dlg .f .amt{min-height:50px;font-size:26px}#dlg .act{margin-top:12px}#dlg .seg button{min-height:36px}#dlg .flag:empty{display:none}dialog{max-height:calc(100dvh - 2*max(10px,env(safe-area-inset-top)))}}
+/* Debt: credit cards and BNPL */
+.dg{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 6px 0}.dg h2{font-size:17px}.grid>.dseg{grid-column:1/-1}
+@media(min-width:700px){.grid>.card.full{grid-column:1/-1}}
+/* Total cards: the state colour sits at the top and fades down into the card, like Folio's Connection Charge total. Same colours in every theme. */
+.card.t-red{--t:#FFD3DA}.card.t-green{--t:#C9F0D8}.card.t-blue{--t:#CBE4FF}.bal.t-over{--t:#FFB3B3}.card[class*=" t-"]{background:linear-gradient(180deg,var(--t),var(--card))}.bal .ovr{color:#7A1F16;font-weight:600}.bal .ovr b{font-size:inherit;letter-spacing:0}
+.s-bal .soft{font-size:12px}@media(min-width:700px){.grid>.s-bal{padding-block:9px}.s-bal>div:last-child{line-height:1.25}}
+/* Duo outer screen: the pop-up sits slightly left, so it never touches the clock column */
+@media(min-width:440px) and (max-width:699px){.rr dialog{translate:calc(var(--sr,0px)*-.22) 0}}
+.num.wr{white-space:normal}
