@@ -104,10 +104,13 @@ function list(){const box=$('txl');if(!box)return;const q=F.q.trim().toLowerCase
 function device(){const s=Math.min(screen.width,screen.height),l=Math.max(screen.width,screen.height),touch=navigator.maxTouchPoints>0&&(matchMedia('(pointer:coarse)').matches||/^Mac|^iP/.test(navigator.platform)),
   side=touch&&!(s<500&&l/s>=1.8),c=document.documentElement.classList,was=c.contains('rr')+'|'+c.contains('rl');c.toggle('rr',side);c.toggle('rl',side&&innerWidth>=600);return was!==c.contains('rr')+'|'+c.contains('rl')}
 addEventListener('resize',()=>{if(device())render();else render()});
-// The bar always stays on screen. Cards still run full width under it, but their contents stop just before it, so no amount is hidden.
+// Scrolling tucks the bar away and leaves the small arrow and the + button. The arrow brings it back, or hides it again.
+let refY=0;const tucked=()=>document.documentElement.classList.contains('tuck');
+function tuck(on){document.documentElement.classList.toggle('tuck',on);refY=scrollY;const b=$('peek');if(b){b.setAttribute('aria-expanded',!on);b.setAttribute('aria-label',on?'Show menu':'Hide menu')}}
+addEventListener('scroll',()=>{const y=Math.max(0,Math.min(scrollY,document.documentElement.scrollHeight-innerHeight));if(!tucked()&&Math.abs(y-refY)>10)tuck(true)},{passive:true});
+// Extra room at the end lets the last rows move out from behind the arrow and the + button.
 function fit(){const c=document.documentElement,G=document.querySelector('#view>.grid:not(.ov)');
-  for(const e of document.querySelectorAll('#view .card,.syncline'))e.style.paddingRight='';for(const e of document.querySelectorAll('.tiles,.addbig'))e.style.marginRight='';
-  if(c.classList.contains('rr')){const L=$('tabs').getBoundingClientRect().left;for(const e of document.querySelectorAll('#view .card,.syncline')){const r=e.getBoundingClientRect().right;if(r>L)e.style.paddingRight=Math.ceil(r-L+8)+'px'}for(const e of document.querySelectorAll('.tiles,.addbig')){const r=e.getBoundingClientRect().right;if(e.offsetWidth&&r>L)e.style.marginRight=Math.ceil(r-L+8)+'px'}}
+  document.body.style.paddingBottom=c.classList.contains('rr')?Math.max(0,Math.round(innerHeight-$('peek').getBoundingClientRect().top-8))+'px':'';
   // On the other screens the last row of cards stretches down to the bottom of the window.
   if(G){G.style.gridTemplateRows='';if(innerWidth>=700){const n=new Set([...G.children].map(e=>e.offsetTop)).size;if(n)G.style.gridTemplateRows='auto '.repeat(n-1)+'1fr'}}}
 function render(){now=new Date();applyTheme();device();document.documentElement.dataset.tab=tab();const t=tab();
@@ -115,12 +118,12 @@ function render(){now=new Date();applyTheme();device();document.documentElement.
   $('hb1').innerHTML=hb(0);$('hb2').innerHTML=hb(1);
   $('nav').innerHTML=TABS.map(x=>`<a class="nv" href="#${x}" title="${NAME(x)}" ${x===t?'aria-current="page"':''}>${ico(x)}<span>${NAME(x)}</span></a>`).join('');$('sideset').innerHTML=ico('settings')+'<span>Settings</span>';$('sideset').title='Settings';
   const main4=['overview','transactions','budgets','reports'],all8=document.documentElement.classList.contains('rl'),sub=!all8&&!main4.includes(t),tb=x=>`<a href="#${x}" aria-label="${NAME(x)}" ${x===t?'aria-current="page"':''}>${ico(x)}<span>${x==='transactions'?'Activity':NAME(x)}</span></a>`;
-  $('tabs').innerHTML=(sub?`<a class="fb" href="#overview" aria-label="Back to Overview">${ico('back')}</a>`:'')+`<div class="pill ${sub?'min':''}">${(all8?TABS:main4).map(tb).join('')}</div><button class="fb pri" data-act="add" aria-label="Add transaction">${ico('plus')}</button>`;
+  $('tabs').innerHTML=(sub?`<a class="fb" href="#overview" aria-label="Back to Overview">${ico('back')}</a>`:'')+`<div id="pill" class="pill ${sub?'min':''}">${(all8?TABS:main4).map(tb).join('')}</div><button class="peek" id="peek" data-act="peek" aria-controls="pill" aria-expanded="${!tucked()}" aria-label="${tucked()?'Show':'Hide'} menu"><span>${ico('chev')}</span></button><button class="fb pri" data-act="add" aria-label="Add transaction">${ico('plus')}</button>`;
   $('title').textContent=NAME(t);$('subt').textContent=SUB[t];document.title='MONETA '+NAME(t);
   $('monthb').hidden=!['overview','transactions','budgets','reports'].includes(t);$('monthb').innerHTML=ico('bills')+(t==='reports'&&rep==='year'?view.y:mon(pre(),{month:t==='reports'&&innerWidth<700?'short':'long',year:'numeric'}))+ico('chev');
   $('hseg').hidden=t!=='reports';$('hseg').innerHTML=[['month','Month'],['year','Year']].map(([k,l])=>`<button data-act="rep" data-k="${k}" aria-pressed="${rep===k}">${l}</button>`).join('');
   if(!(t==='transactions'&&document.activeElement?.id==='q'))$('view').innerHTML=V[t]();list();if(!gh)$('status').textContent='Saved on this device only.';fit()}
-addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+addEventListener('hashchange',()=>{render();scrollTo(0,0);tuck(false)});
 $('view').addEventListener('input',e=>{if(e.target.id==='q'){F.q=e.target.value;list()}});
 $('view').addEventListener('change',e=>{if(e.target.id==='fc'){F.c=e.target.value;list()}if(e.target.id==='fa'){F.acc=e.target.value;list()}});
 
@@ -213,7 +216,7 @@ function monthForm(y=view.y){const yr=tab()==='reports'&&rep==='year';open('Choo
   D.firstChild.onclick=e=>{const b=e.target.closest('button');if(b?.dataset.y)monthForm(+b.dataset.y);else if(b?.dataset.m){view={y,m:+b.dataset.m};D.close();render()}}}
 
 /* ---------- one place for every tap ---------- */
-const ACT={close:()=>D.close(),settings:setForm,sync:()=>gh?sync():setForm(),month:()=>monthForm(),add:()=>txForm(),expense:()=>txForm(null,{ty:'e'}),income:()=>txForm(null,{ty:'i'}),transfer:()=>txForm(null,{ty:'t'}),tx:d=>txForm(d.id),
+const ACT={peek:()=>tuck(!tucked()),close:()=>D.close(),settings:setForm,sync:()=>gh?sync():setForm(),month:()=>monthForm(),add:()=>txForm(),expense:()=>txForm(null,{ty:'e'}),income:()=>txForm(null,{ty:'i'}),transfer:()=>txForm(null,{ty:'t'}),tx:d=>txForm(d.id),
 addacc:()=>accForm(),editacc:d=>accForm(d.id),adddebt:()=>debtForm(),editdebt:d=>debtForm(d.id),addbill:()=>billForm(),editbill:d=>billForm(d.id),addgoal:()=>goalForm(),editgoal:d=>goalForm(d.id),save:d=>saveForm(d.id),paybill:d=>payBill(d.id),paydebt:d=>payDebt(d.id),
 check:()=>open('Balance',`<p style="font-size:18px;line-height:1.6">${esc(summary())}</p>`),alerts:()=>open('Alerts',`<div class="rows">${alerts().join('')||empty('All clear. Bills due within a week, budgets over their limit and payments to check appear here.')}</div>`),
 calday:d=>{calDay=d.d;render()},
