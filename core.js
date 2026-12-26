@@ -35,38 +35,62 @@ function findAcc(k){if(!k)return'';const r=db.rules['@'+mkey(k)]?.c;if(r&&db.ite
 
 /* ---------- balances ---------- */
 const moved=(id,debt)=>{let v=0;for(const t of K('t')){if(t.acc===id)v+=t.ty==='i'?t.a:-t.a;if(t.to===id)v+=t.a}return debt?-v:v};
-const balance=o=>(o.open||0)+moved(o.id,o.y==='d');
+// A loan with a yearly rate (house loan) grows by one month of interest on each payment date after the day the balance was typed (rs).
+function interest(o){const y=ymd(new Date()),M=K('t').filter(t=>t.acc===o.id||t.to===o.id),dd=o.day||1;let sum=0;
+  for(let i=0;i<600;i++){const d=stepMonth(o.rs.slice(0,8)+'01',i,dd);if(d>y)break;if(d<=o.rs)continue;let b=(o.open||0)+sum;for(const t of M)if(t.d<=d)b+=(t.acc===o.id?(t.ty==='i'?-t.a:t.a):0)-(t.to===o.id?t.a:0);if(b>0)sum+=Math.round(b*o.rate/1200)}
+  return sum}
+const balance=o=>(o.open||0)+moved(o.id,o.y==='d')+(o.rate&&o.rs?interest(o):0);
+// Loans run for years, so they are not taken off the available balance. Credit cards and BNPL are.
+const shortDebt=()=>K('d').filter(o=>o.k!=='Loan').reduce((s,o)=>s+balance(o),0);
 const total=y=>K(y).reduce((s,o)=>s+balance(o),0);
-const inMonth=(p,ty)=>K('t').filter(t=>t.ty===ty&&t.d.startsWith(p));
+// Instalments: a purchase on a card or BNPL with inst={n: months, first: first payment date, fee, stop?}. The debt goes up by the full amount at once;
+// spending counts one share a month, from the first payment date. stop = settled early, so everything left counts on that day.
+const shares=t=>{const {n,first,stop}=t.inst,b=Math.floor(t.a/n),S=[];for(let k=0;k<n;k++){const d=stepMonth(first,k,+first.slice(8)),a=k===n-1?t.a-b*(n-1):b;if(stop&&d>stop){S.push({k:k+1,d:stop,a:t.a-b*k,last:1});break}S.push({k:k+1,d,a})}return S};
+const inMonth=(p,ty)=>K('t').flatMap(t=>t.ty!==ty?[]:t.inst?shares(t).filter(s=>s.d.startsWith(p)&&s.d<=ymd(new Date())).map(s=>({...t,a:s.a,d:s.d,t:'00:00',iv:s.k})):t.d.startsWith(p)?[t]:[]);
+const instOf=o=>K('t').filter(t=>t.inst&&t.ty==='e'&&t.acc===o.id);
+// Where an instalment is now: months reached, what is not billed yet, monthly amount and end date.
+function instNow(t){const S=shares(t),y=ymd(new Date()),k=S.filter(s=>s.d<=y).length;return{k,n:t.inst.n,left:S.slice(k).reduce((s,x)=>s+x.a,0),m:Math.floor(t.a/t.inst.n),first:S[0].d,end:S.at(-1).d,done:k>=S.length}}
+const instIn=(o,p)=>instOf(o).reduce((s,t)=>s+shares(t).filter(x=>x.d.startsWith(p)).reduce((s,x)=>s+x.a,0),0);
+const instAfter=(o,p,by)=>instOf(o).reduce((s,t)=>t.d>by?s:s+shares(t).filter(x=>x.d.slice(0,7)>=p).reduce((s,x)=>s+x.a,0),0);
+// What must be paid on a debt in a month: the card's own minimum (or all of the rest, if none is set) plus that month's instalments. Never more than is owed.
+function dueAmt(o,p,owed=balance(o),by=ymd(new Date())){const rest=Math.max(0,owed-instAfter(o,p,by));return Math.max(0,Math.min(owed,(o.min?Math.min(o.min,rest):rest)+instIn(o,p)))}
+const refMonth=o=>{const y=ymd(new Date()),n=instOf(o).flatMap(shares).map(s=>s.d).filter(d=>d>=y).sort()[0];return(debtDue(o)||n||y).slice(0,7)};
 const stepMonth=(s,n,dd)=>{const d=day(s),y=d.getFullYear(),m=d.getMonth()+n;return ymd(new Date(y,m,Math.min(dd||d.getDate(),new Date(y,m+1,0).getDate())))};
 // What was owed at the end of a given day.
 const owedAt=(o,d)=>balance(o)-K('t').reduce((s,t)=>t.d<=d?s:s+(t.acc===o.id?(t.ty==='i'?-t.a:t.a):0)-(t.to===o.id?t.a:0),0);
 // Next due date of a debt. Each month needs one payment: made on time, or late. The oldest month still unpaid stays due until it is paid,
 // so a missed payment never disappears when a new month starts. Months when nothing was owed are skipped.
 function debtDue(o){if(!o.day||balance(o)<=0)return'';const t=ymd(new Date()),m=t.slice(0,8)+'01',P=K('t').filter(p=>p.to===o.id&&p.d<=t).map(p=>p.d).sort();
-  let d=stepMonth(m,-3,o.day);while(o.cr?d<o.cr:d<t.slice(0,8))d=stepMonth(d,1,o.day);let from=stepMonth(d,-1,o.day);
+  const cr=[o.cr||'',o.k==='Loan'&&o.first||''].sort()[1];let d=stepMonth(m,-3,o.day);while(cr?d<cr:d<t.slice(0,8))d=stepMonth(d,1,o.day);let from=stepMonth(d,-1,o.day);
   for(let n=0;n<12;n++){const next=()=>{from=d;d=stepMonth(d,1,o.day)};
     while(P.length&&P[0]<=from)P.shift();
     if(P.length&&P[0]<=d){while(P.length&&P[0]<=d)P.shift();next();continue}
     if(d>=t)break;
-    if(owedAt(o,from<o.cr?o.cr:from)<=0){next();continue}
+    const by=from<cr?cr:from,ow=owedAt(o,by);if(ow<=0||dueAmt(o,d.slice(0,7),ow,by)<=0){next();continue}
     if(P.length){const late=P.shift(),dd=d;next();for(let i=0;i<P.length;)P[i]<=late&&P[i]>dd?P.splice(i,1):i++;continue}
     break}
+  // Nothing to pay this time, for example an instalment that starts next month: move on to the first date with an amount.
+  for(let n=0;n<3&&d>=t&&dueAmt(o,d.slice(0,7))<=0;n++)d=stepMonth(d,1,o.day);
   return d}
 // How many payments have been missed, counting from the first unpaid date.
 function missed(d,every,dd){const t=ymd(new Date());let n=0;while(d&&d<t&&n<60){n++;if(every==='Once')break;d=stepMonth(d,every==='Yearly'?12:1,dd)}return n}
-function upcoming(){return[...K('b').filter(b=>!b.done).map(b=>({id:b.id,n:b.n,a:b.a,d:b.next,bill:1,c:b.c,every:b.every,dd:b.dd})),...K('d').map(o=>({id:o.id,n:o.n,a:Math.min(o.min||balance(o),balance(o)),d:debtDue(o),every:'Monthly',dd:o.day,max:balance(o)}))].filter(o=>o.d)
-  .map(o=>{const late=missed(o.d,o.every,o.dd);return{...o,late,over:Math.min(o.a*late,o.max??Infinity)}}).sort((a,b)=>a.d.localeCompare(b.d))}
+// Devices paid through a telco bill: y='v', bill, n=name, m=monthly, t=months, first=first bill date. They are part of the bill until they end.
+const monthsTo=(a,b)=>(+b.slice(0,4)-+a.slice(0,4))*12+(+b.slice(5,7)-+a.slice(5,7)),devs=id=>K('v').filter(v=>v.bill===id);
+const devIn=(id,d)=>devs(id).reduce((s,v)=>{const k=monthsTo(v.first,d);return s+(k>=0&&k<v.t?v.m:0)},0),billOne=b=>b.a+(b.every==='Monthly'?devIn(b.id,b.next):0);
+function devNow(v){const y=ymd(new Date()),dd=+v.first.slice(8);let k=Math.max(0,Math.min(v.t,monthsTo(v.first,y)+1));if(k>0&&k<=v.t&&stepMonth(v.first,k-1,dd)>y)k--;return{k,left:(v.t-k)*v.m,end:stepMonth(v.first,v.t-1,dd),done:k>=v.t}}
+// A bill keeps its usual amount in a and anything left unpaid from before in owe (minus = paid extra). Both are part of what is due next.
+function upcoming(){return[...K('b').filter(b=>!b.done).map(b=>({id:b.id,n:b.n,a:Math.max(0,billOne(b)+(b.owe||0)),one:billOne(b),owe:b.owe||0,est:b.vary,d:b.next,bill:1,c:b.c,every:b.every,dd:b.dd})),...K('d').map(o=>{const d=debtDue(o);return{id:o.id,n:o.n,a:d?dueAmt(o,d.slice(0,7)):0,d,every:'Monthly',dd:o.day,max:balance(o)}})].filter(o=>o.d)
+  .map(o=>{const late=missed(o.d,o.every,o.dd);return{...o,late,over:o.bill?(late?Math.max(0,o.one*late+o.owe):0):Math.min(o.a*late,o.max??Infinity)}}).sort((a,b)=>a.d.localeCompare(b.d))}
 // Everything to pay from now to one month ahead, with overdue payments included.
 function toPay(){const t=ymd(new Date()),e=stepMonth(t,1);let all=0,n=0,over=0,late=0;
-  for(const b of upcoming()){let d=b.d,k=b.late;for(let i=0;i<b.late;i++)d=b.every==='Once'?'':stepMonth(d,b.every==='Yearly'?12:1,b.dd);if(d&&d<=e)k++;if(!k)continue;const v=Math.min(b.a*k,b.max??Infinity);all+=v;n+=k;over+=b.over;late+=b.late}
+  for(const b of upcoming()){let d=b.d,k=b.late;for(let i=0;i<b.late;i++)d=b.every==='Once'?'':stepMonth(d,b.every==='Yearly'?12:1,b.dd);if(d&&d<=e)k++;if(!k&&!(b.owe>0))continue;const v=b.bill?Math.max(0,b.one*k+b.owe):Math.min(b.a*k,b.max??Infinity);k=k||1;all+=v;n+=k;over+=b.over;late+=b.late}
   return{all,n,over,late}}
 // Available balance: what is in your accounts, minus what you owe. With no accounts yet, it is this month's income minus expenses.
-const linked=()=>K('a').length>0,available=p=>linked()?total('a')-total('d'):sum(inMonth(p,'i'))-sum(inMonth(p,'e'));
+const linked=()=>K('a').length>0,available=p=>linked()?total('a')-shortDebt():sum(inMonth(p,'i'))-sum(inMonth(p,'e'));
 // Budgets: the bank's minimum payment for each credit card and BNPL, and what has been paid towards it in a month.
 const cards=()=>K('d').filter(o=>o.k!=='Loan'),paidTo=(o,p)=>K('t').filter(t=>t.to===o.id&&t.d.startsWith(p)).reduce((s,t)=>s+t.a,0);
 // This month's minimum is never more than what was owed. Nothing owed means nothing to pay.
-const minDue=(o,p)=>p===ymd(new Date()).slice(0,7)?Math.max(0,Math.min(o.min||0,balance(o)+paidTo(o,p))):o.min&&(paidTo(o,p)||(o.cr||'')<=p+'-31')?o.min:0;
+const minDue=(o,p)=>p===ymd(new Date()).slice(0,7)?o.min?dueAmt(o,p,balance(o)+paidTo(o,p)):Math.max(0,Math.min(instIn(o,p),balance(o)+paidTo(o,p))):(o.min&&(paidTo(o,p)||(o.cr||'')<=p+'-31')?o.min:0)+instIn(o,p);
 function minimums(p){let need=0,paid=0;for(const o of cards()){const m=minDue(o,p);need+=m;paid+=Math.min(m,paidTo(o,p))}return{need,paid,left:need-paid}}
 function summary(){const p=ymd(new Date()).slice(0,7),i=sum(inMonth(p,'i')),e=sum(inMonth(p,'e')),ml=minimums(p).left,n=upcoming()[0];
   return`Available balance: ${rm(available(p))}. This month: income ${rm(i)}, expenses ${rm(e)}.`+(ml?` Minimum payments left: ${rm(ml)}.`:'')+(K('a').length?` In your accounts: ${rm(total('a'))}.`:'')+(K('d').length?` Debt: ${rm(total('d'))}.`:'')+(n?` Next bill: ${n.n}, ${rm(n.a)}, due ${day(n.d).toLocaleDateString('en-MY',{day:'numeric',month:'long'})}.`:'')}
@@ -89,7 +113,9 @@ function parse(text){
     const p=text.split('|').map(s=>s.trim());amt=money(p[0]);mer=p[1]||'';card=p[2]||card;
     const fx=!/RM|MYR/i.test(p[0])&&p[0].match(FX);
     if(!amt)f='Amount missing, please fill it in';else if(fx)f='Paid in '+fx[0].toUpperCase()+', change to ringgit';
-    return{ty,amt,mer:mer||(ty==='i'?'Income':'Unknown'),card,f,note:''}
+    // Instalments: "1800 | Laptop | UOB Evol | 18 months | 105" (monthly payment) or "... | 5%" (flat interest a year). The last part may be empty.
+    const n=ty==='e'?+(p[3]||'').match(/^\d{1,3}/)?.[0]||0:0,x=p[4]||'',plan=n>=2&&n<=120?{n,pct:/%/.test(x)?parseFloat(x.replace(',','.').replace(/[^\d.]/g,''))||0:0,mon:/%/.test(x)?0:money(x)}:null;
+    return{ty,amt,mer:mer||(ty==='i'?'Income':'Unknown'),card,f,note:'',...(plan?{plan}:{})}
   }
   // UOB: "Thank you for using your UOB Card ending 1234 @ SHOP for MYR 10.00 15/12 17:03". A known format, so it needs no checking.
   const uob=text.match(/using your UOB Card(?: ending \d+)?\s*@\s*(.+?)\s+for\s+([A-Z]{3})\s*(\d[\d,]*(?:\.\d{1,2})?)/i);
@@ -128,7 +154,11 @@ let blank=0; // messages that arrived with nothing in them, so the user can be t
 function take(i){const id='g'+i.id;if(db.items[id])return 0;const p=parse(i.body),at=new Date(i.created_at),u=Date.now();
   if(!p){if(!String(i.body||'').trim())blank++;db.items[id]={id,x:1,u};return 0}
   const t={id,y:'t',ty:p.ty,a:p.amt,m:p.mer,c:p.ty==='e'?guess(p.mer):'',d:ymd(at),t:hm(at),k:p.card,acc:p.ty==='t'?'':findAcc(p.card),to:p.ty==='t'?findAcc(p.card):'',n:p.note,f:p.f,u};
-  if(p.amt&&K('t').some(o=>o.a===p.amt&&o.ty===p.ty&&Math.abs(new Date(o.d+'T'+o.t)-at)<6e5))t.f='Same amount within 10 minutes, may be a duplicate';
+  if(p.plan){const c=db.items[t.acc],{n,pct,mon}=p.plan;
+    if(c?.y==='d'&&c.k!=='Loan'){const fee=pct?Math.round(p.amt*pct/100*n/12):mon?Math.max(0,mon*n-p.amt):0;t.a=p.amt+fee;t.inst={n,first:stepMonth(t.d,1,c.day||0),fee};
+      if(!t.f&&(pct>40||(mon&&(mon*n<p.amt*.97||mon*n>p.amt*2))))t.f='Check the monthly payment or interest'}
+    else t.f=t.f||`Choose the card for this ${n} month instalment`}
+  if(p.amt&&K('t').some(o=>o.a===t.a&&o.ty===p.ty&&Math.abs(new Date(o.d+'T'+o.t)-at)<6e5))t.f='Same amount within 10 minutes, may be a duplicate';
   db.items[id]=t;return 1}
 let busy=false,again=false,qt;
 function queueSync(){if(gh){$('status').textContent='Saved here, syncing soon';clearTimeout(qt);qt=setTimeout(sync,1500)}}
@@ -146,6 +176,9 @@ async function sync(){if(!gh)return;if(busy){again=true;return}busy=true;$('stat
   }catch(e){$('status').textContent=e.message;render()}
   busy=false;if(again){again=false;sync()}}
 // A short text file that the "Check balance" shortcut reads aloud.
-async function putSummary(){const s=summary();try{if(localStorage.getItem('spend.sum')===s)return;let sha;try{sha=(await(await api('/contents/summary.txt')).json()).sha}catch(e){if(e.s!==404)throw e}
-  const at=new Date().toLocaleDateString('en-MY',{day:'numeric',month:'long'})+', '+hm(new Date());
-  await api('/contents/summary.txt',{method:'PUT',body:JSON.stringify({message:'Update summary',content:b64(s+' As of '+at+'.'),...(sha?{sha}:{})})});localStorage.setItem('spend.sum',s)}catch{/* tried again at the next sync */}}
+async function putText(file,key,mark,text){try{if(localStorage.getItem(key)===mark)return;let sha;try{sha=(await(await api('/contents/'+file)).json()).sha}catch(e){if(e.s!==404)throw e}
+  await api('/contents/'+file,{method:'PUT',body:JSON.stringify({message:'Update '+file,content:b64(text),...(sha?{sha}:{})})});localStorage.setItem(key,mark)}catch{/* tried again at the next sync */}}
+// cards.txt is one name on each line, for the shortcut that lets you choose a card first.
+const cardList=()=>[...K('d').filter(o=>o.k!=='Loan'),...K('a')].map(o=>o.n.replace(/[|\n]/g,' ').trim()).filter(Boolean).join('\n');
+async function putSummary(){const s=summary(),at=new Date().toLocaleDateString('en-MY',{day:'numeric',month:'long'})+', '+hm(new Date());
+  await putText('summary.txt','spend.sum',s,s+' As of '+at+'.');const c=cardList();if(c)await putText('cards.txt','spend.cards',c,c)}

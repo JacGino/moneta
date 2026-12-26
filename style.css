@@ -134,3 +134,14 @@ dialog{margin:auto;width:min(560px,calc(100% - 2*max(12px,calc(var(--sr,0px) - 1
 /* Duo outer screen: the pop-up sits slightly left, so it never touches the clock column */
 @media(min-width:440px) and (max-width:699px){.rr dialog{translate:calc(var(--sr,0px)*-.22) 0}}
 .num.wr{white-space:normal}
+.ih{margin:14px 0 0;font-size:14px}#ix .act{margin-top:8px}.wr{white-space:normal}
+.two>div[hidden]{display:none}#dlg .two:has(>#lw){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.rw .wr{display:block}
+/* Opening screen and lock */
+#lock{position:fixed;inset:0;margin:0;translate:none;width:100%;max-width:none;height:100%;max-height:none;border:0;border-radius:0;padding:0;background:var(--bg);color:var(--ink);box-shadow:none;overflow:auto;z-index:99;transition:opacity .25s}#lock:not([open]){display:none}#lock::backdrop{background:var(--bg)}#lock.out{opacity:0}
+.lkin{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:calc(20px + env(safe-area-inset-top)) max(20px,var(--sr,0px)) calc(20px + env(safe-area-inset-bottom))}
+.lklogo{display:flex;flex-direction:column;align-items:center;gap:14px;font-size:27px;letter-spacing:.2em}.lklogo span{padding-left:.2em}.lklogo svg{width:84px;height:84px}.ask .lklogo{font-size:20px;gap:8px}.ask .lklogo svg{width:54px;height:54px}
+#lkb:empty{display:none}#lkb{width:min(320px,100%);display:flex;flex-direction:column;gap:10px;text-align:center}#lkb form{display:flex;flex-direction:column;gap:10px}#lkb .pri,#lkb .sec{width:100%;min-height:50px}#lkb input{text-align:center;min-height:50px;width:100%}#lkb .link{align-self:center;min-height:44px}#lkb .flag:empty{display:none}#lkb .lkor{margin:0}
+@media(max-height:480px){.lkin{gap:12px}.ask .lklogo{flex-direction:row}.ask .lklogo svg{width:34px;height:34px}}
+@media(prefers-reduced-motion:no-preference){.intro .lklogo svg{animation:lkl .9s cubic-bezier(.2,.8,.3,1) both}.intro .lklogo span{animation:lkt .8s .45s ease-out both}.ask #lkb{animation:lkt .35s ease-out both}}
+@keyframes lkl{from{opacity:0;transform:scale(.7) rotate(-14deg)}}@keyframes lkt{from{opacity:0;transform:translateY(8px)}}
