@@ -87,8 +87,10 @@ ol{padding-left:22px;margin:6px 0}li{margin:7px 0;overflow-wrap:anywhere}code{fo
 @media(max-height:760px){.rl .pill a{height:40px}}
 #hseg{flex:1 1 128px;max-width:220px}#hseg button{font-size:14px;padding:0 10px}@media(max-width:699px){[data-tab=reports] .head>div:first-child{flex:1 0 100%}[data-tab=reports] .head{flex-wrap:wrap;gap:10px}#hseg{max-width:none}#hseg button{padding:0 4px;font-size:13px}[data-tab=reports] .monthb{padding:0 13px;font-size:14px}}@media(min-width:700px){#hseg{flex:0 0 190px;order:1}.monthb{order:2}.hb.desk{order:3}}
 @media(max-width:480px){.rr .s-in .ic,.rr .s-out .ic{display:none}.rr .s-in>div,.rr .s-out>div{padding-left:4px}.rr #view .seg button{font-size:12px;letter-spacing:-.02em}}
-dialog{margin:auto}
-@media(max-width:599px){dialog{margin:auto auto 0;border-radius:var(--rc) var(--rc) 0 0}}
+/* Pop-ups float in the middle on every screen, clear of the Duo's clock column when there is room */
+dialog{margin:auto;width:min(560px,calc(100% - 2*max(12px,var(--sr,0px))));max-height:calc(100dvh - 2*max(16px,env(safe-area-inset-top)))}
+@media(min-width:440px){.rr .in{padding-right:22px}}
+@media(max-width:439px){dialog{width:calc(100% - 24px)}}
 @media(max-width:480px){.rr .tiles a{font-size:12px;letter-spacing:-.02em}}
 /* From 700px up the page fills the whole window: full width, and the cards share all the height */
 @media(min-width:700px){
