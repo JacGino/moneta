@@ -46,11 +46,11 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.700;st
 .seg{display:flex;background:var(--seg);border-radius:var(--ri);padding:3px}.seg button{flex:1;min-height:42px;border-radius:21px;padding:0 6px}.seg [aria-pressed=true]{background:var(--card);box-shadow:0 1px 4px rgb(var(--sh)/0.15);font-weight:600}
 .day{display:flex;justify-content:space-between;padding:11px 0 1px;font-size:13px;font-weight:600;color:var(--soft);border:0}
 .f{display:block;margin-top:12px}.f>span{display:block;font-size:14px;color:var(--soft);margin-bottom:4px}
-input:not([type=file]),select{width:100%;min-height:48px;border:1px solid var(--field);border-radius:var(--ri);background:#fff;padding:0 16px;font-size:16px;-webkit-appearance:none;appearance:none}select{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23626C61' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center;padding-right:32px}
+input:not([type=file]),select{width:100%;min-height:48px;border:1px solid var(--field);border-radius:var(--ri);background:#fff;padding:0 16px;font-size:16px;-webkit-appearance:none;appearance:none}select{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%236B6B70' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center;padding-right:32px}
 .f .amt{font-size:30px;font-weight:700;min-height:62px}.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border:var(--edge);background:#fff;box-shadow:0 1px 2px rgb(var(--sh)/.06);padding:0 13px}.chips [aria-pressed=true]{background:var(--sage);color:#fff;border-color:var(--sage)}
+
 dialog{border:0;box-shadow:0 12px 36px rgb(var(--sh)/.2);padding:0;background:var(--card);color:var(--ink);width:min(560px,100%);max-width:100%;max-height:92dvh;border-radius:var(--rc);overflow:auto;overscroll-behavior:contain}dialog::backdrop{background:rgb(var(--sh)/0.45)}
-.in{padding:20px 22px calc(20px + env(safe-area-inset-bottom))}.card .act{margin-top:12px}.act{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}.act .pri{flex:1}
+.in{padding:20px 20px 22px}.card .act{margin-top:12px}.act{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}.act .pri{flex:1}
 details{border-top:1px solid var(--line);margin-top:14px}summary{min-height:50px;display:flex;align-items:center;font-weight:600;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"+";margin-left:auto;font-size:22px;color:var(--sage)}details[open]>summary::after{content:"–"}
 ol{padding-left:22px;margin:6px 0}li{margin:7px 0;overflow-wrap:anywhere}code{font:14px/1.4 ui-monospace,Menlo,monospace;background:var(--sub);padding:2px 5px;border-radius:5px;overflow-wrap:anywhere}.copy{min-height:34px;padding:0 14px;font-size:14px;background:var(--sub)}
 .bud{display:grid;grid-template-columns:minmax(0,1fr) 110px 44px;gap:8px;margin-top:8px}.bud button{padding:0}
@@ -80,13 +80,17 @@ ol{padding-left:22px;margin:6px 0}li{margin:7px 0;overflow-wrap:anywhere}code{fo
 .rr{--rw:52px;--sr:env(safe-area-inset-right,0px);--rx:max(10px,calc((var(--sr) - var(--rw))/2))}
 .rr body{display:block}.rr .side,.rr .hb.desk{display:none}.rr .mob{display:flex}.rr .head{padding-top:12px}.rl .tiles,.rl .addbig{display:none}
 .rr .page{margin:0 auto;padding-inline:max(12px,env(safe-area-inset-left)) 12px;padding-bottom:calc(18px + env(safe-area-inset-bottom))}.rl .page{padding-inline:max(18px,env(safe-area-inset-left)) 18px}
-.rr .mob,.rr .head{padding-right:max(0px,calc(var(--sr) - 6px))}.rr .in{padding-right:max(22px,var(--sr))}
+.rr .mob,.rr .head{padding-right:max(0px,calc(var(--sr) - 6px))}.rr .in{padding-right:max(20px,calc(var(--sr) - 14px))}
 .rr .tabs{display:flex;flex-direction:column;align-items:center;width:var(--rw);left:auto;right:var(--rx);top:auto;bottom:calc(env(safe-area-inset-bottom) + 14px);gap:10px}
 .rr .pill{flex:none;flex-direction:column;width:100%;padding:4px;gap:2px;border-radius:calc(var(--rw)/2)}.rr .pill a{flex:none;width:100%;height:44px;border-radius:22px}.rr .pill span{display:none}.rr .tabs .fb{width:52px;height:52px}
-#hseg{flex:1 1 128px;max-width:220px}#hseg button{font-size:14px;padding:0 10px}@media(max-width:699px){[data-tab=reports] .head>div:first-child{flex:1 0 100%}[data-tab=reports] .head{flex-wrap:wrap;gap:10px}#hseg{max-width:none}#hseg button{padding:0 4px;font-size:13px}[data-tab=reports] .monthb{padding:0 13px;font-size:14px}}@media(min-width:700px){#hseg{flex:0 0 190px;order:1}.monthb{order:2}.hb.desk{order:3}}
+#hseg{flex:1 1 100px;max-width:220px}#hseg button{font-size:14px;padding:0 10px}@media(max-width:699px){[data-tab=reports] .head>div:first-child{flex:1 0 100%}[data-tab=reports] .head{flex-wrap:wrap;gap:10px}#hseg{max-width:none}#hseg button{padding:0 4px;font-size:13px}[data-tab=reports] .monthb{padding:0 13px;font-size:14px}}@media(min-width:700px){#hseg{flex:0 0 190px;order:1}.monthb{order:2}.hb.desk{order:3}}
 /* Pop-ups float in the middle on every screen, clear of the Duo's clock column when there is room */
-dialog{margin:auto;width:min(560px,calc(100% - 2*max(12px,var(--sr,0px))));max-height:calc(100dvh - 2*max(16px,env(safe-area-inset-top)))}
-@media(min-width:440px){.rr .in{padding-right:22px}}
+dialog{margin:auto;width:min(560px,calc(100% - 2*max(12px,calc(var(--sr,0px) - 14px))));max-height:calc(100dvh - 2*max(16px,env(safe-area-inset-top)))}
+@media(min-width:440px){.rr .in{padding-right:20px}}
+@media(max-width:480px){.in{padding-inline:16px}.rr .in{padding-right:16px}}
+@media(max-width:439px){.rr .in{padding-right:max(16px,calc(var(--sr) - 14px))}}
+/* Fields that sit side by side always line up, even when one label is longer */
+.two{align-items:end;row-gap:0}#dlg .ch{margin-bottom:8px}.two:has(>[hidden]){grid-template-columns:minmax(0,1fr)}.ch h2:focus{outline:none}.ch .cl{min-height:38px;padding:0 16px;font-size:14px}
 @media(max-width:439px){dialog{width:calc(100% - 24px)}}
 /* From 700px up the page fills the whole window: full width, and the cards share all the height */
 @media(min-width:700px){
@@ -119,3 +123,5 @@ dialog{margin:auto;width:min(560px,calc(100% - 2*max(12px,var(--sr,0px))));max-h
 @media(max-width:389px){.pill a span{display:none}}
 @media(prefers-reduced-motion:reduce){.peek .i,.pill,.tabs a.fb{transition:none!important}}
 @media(max-height:760px){.rl .pill a{height:40px}.rl .tabs{gap:8px}}
+/* Shorter screens: a slightly tighter form, so Save is in view without scrolling */
+@media(max-height:760px){#dlg .in{padding-block:14px 14px}#dlg .ch{margin-bottom:5px}#dlg .f{margin-top:7px}#dlg .f>span{margin-bottom:2px;font-size:13px;line-height:1.25}#dlg input:not([type=file]),#dlg select{min-height:43px}#dlg .f .amt{min-height:50px;font-size:26px}#dlg .act{margin-top:12px}#dlg .seg button{min-height:36px}#dlg .flag:empty{display:none}dialog{max-height:calc(100dvh - 2*max(10px,env(safe-area-inset-top)))}}
