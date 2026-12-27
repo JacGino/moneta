@@ -145,3 +145,12 @@ dialog{margin:auto;width:min(560px,calc(100% - 2*max(12px,calc(var(--sr,0px) - 1
 @media(max-height:480px){.lkin{gap:12px}.ask .lklogo{flex-direction:row}.ask .lklogo svg{width:34px;height:34px}}
 @media(prefers-reduced-motion:no-preference){.intro .lklogo svg{animation:lkl .9s cubic-bezier(.2,.8,.3,1) both}.intro .lklogo span{animation:lkt .8s .45s ease-out both}.ask #lkb{animation:lkt .35s ease-out both}}
 @keyframes lkl{from{opacity:0;transform:scale(.7) rotate(-14deg)}}@keyframes lkt{from{opacity:0;transform:translateY(8px)}}
+
+.il{margin-top:8px}
+/* paying a debt: the card question gets the full width, above Paid with */
+.st{display:flex;flex-direction:column-reverse}
+/* the logo keeps its own Sage & Ivory colours in every theme */
+.brand span,.lklogo span{color:#303A32}
+/* payments left on a short loan, numbered like the lender's app */
+.card>.rows.lpl{flex:none;margin-top:12px;border-top:1px solid var(--line)}.lpl .rw+.rw{border-top:1px solid var(--line)}
+.ring{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(closest-side,var(--card) calc(100% - 4px),transparent calc(100% - 3px)),conic-gradient(var(--sage) var(--p),var(--line) 0)}.rw .ring b{font-size:12px;overflow-wrap:normal}
