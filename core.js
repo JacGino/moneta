@@ -46,11 +46,15 @@ const shortDebt=()=>K('d').filter(o=>o.k!=='Loan').reduce((s,o)=>s+balance(o),0)
 const total=y=>K(y).reduce((s,o)=>s+balance(o),0);
 // Instalments: a purchase on a card or BNPL with inst={n: months, first: first payment date, fee, stop?}. The debt goes up by the full amount at once;
 // spending counts one share a month, from the first payment date. stop = settled early, so everything left counts on that day.
-const shares=t=>{const {n,first,stop}=t.inst,b=Math.floor(t.a/n),S=[];for(let k=0;k<n;k++){const d=stepMonth(first,k,+first.slice(8)),a=k===n-1?t.a-b*(n-1):b;if(stop&&d>stop){S.push({k:k+1,d:stop,a:t.a-b*k,last:1});break}S.push({k:k+1,d,a})}return S};
+// Credit cards round each month to the nearest sen, as on the UOB statement (3,799.00 / 18 = 211.06). The last month takes the difference.
+const per=(a,n,acc)=>{const r=Math.round(a/n);return db.items[acc]?.k==='Credit card'&&r*(n-1)<=a?r:Math.floor(a/n)};
+const shares=t=>{const {n,first,stop}=t.inst,b=per(t.a,n,t.acc),S=[];for(let k=0;k<n;k++){const d=stepMonth(first,k,+first.slice(8)),a=k===n-1?t.a-b*(n-1):b;if(stop&&d>stop){S.push({k:k+1,d:stop,a:t.a-b*k,last:1});break}S.push({k:k+1,d,a})}return S};
 const inMonth=(p,ty)=>K('t').flatMap(t=>t.ty!==ty?[]:t.inst?shares(t).filter(s=>s.d.startsWith(p)&&s.d<=ymd(new Date())).map(s=>({...t,a:s.a,d:s.d,t:'00:00',iv:s.k})):t.d.startsWith(p)?[t]:[]);
 const instOf=o=>K('t').filter(t=>t.inst&&t.ty==='e'&&t.acc===o.id);
 // Where an instalment is now: months reached, what is not billed yet, monthly amount and end date.
-function instNow(t){const S=shares(t),y=ymd(new Date()),k=S.filter(s=>s.d<=y).length;return{k,n:t.inst.n,left:S.slice(k).reduce((s,x)=>s+x.a,0),m:Math.floor(t.a/t.inst.n),first:S[0].d,end:S.at(-1).d,done:k>=S.length}}
+// A month is also reached when its instalment was paid early: sp on a payment says how much of it was for the instalments of month p.
+function instPaid(t){const o=db.items[t.acc];if(!o)return 0;const P={};for(const x of K('t'))if(x.to===o.id&&x.sp)P[x.sp.p]=(P[x.sp.p]||0)+x.sp.i;let k=0;for(const s of shares(t)){const p=s.d.slice(0,7);if(!P[p]||P[p]+5<instIn(o,p))break;k++}return k}
+function instNow(t){const S=shares(t),y=ymd(new Date()),pd=instPaid(t),k=Math.max(pd,S.filter(s=>s.d<=y).length);return{k,pd:pd>=k&&k>0,n:t.inst.n,left:S.slice(k).reduce((s,x)=>s+x.a,0),m:per(t.a,t.inst.n,t.acc),first:S[0].d,end:S.at(-1).d,done:k>=S.length}}
 const instIn=(o,p)=>instOf(o).reduce((s,t)=>s+shares(t).filter(x=>x.d.startsWith(p)).reduce((s,x)=>s+x.a,0),0);
 const instAfter=(o,p,by)=>instOf(o).reduce((s,t)=>t.d>by?s:s+shares(t).filter(x=>x.d.slice(0,7)>=p).reduce((s,x)=>s+x.a,0),0);
 // What must be paid on a debt in a month: the card's own minimum (or all of the rest, if none is set) plus that month's instalments. Never more than is owed.
