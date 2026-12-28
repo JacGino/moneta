@@ -104,8 +104,9 @@ function upcoming(){return[...K('b').filter(b=>!b.done).map(b=>({id:b.id,n:b.n,a
 function toPay(){const t=ymd(new Date()),e=stepMonth(t,1);let all=0,n=0,over=0,late=0;
   for(const b of upcoming()){let d=b.d,k=b.late;for(let i=0;i<b.late;i++)d=b.every==='Once'?'':stepMonth(d,b.every==='Yearly'?12:1,b.dd);if(d&&d<=e)k++;if(!k&&!(b.owe>0))continue;const v=b.bill?Math.max(0,b.one*k+b.owe):Math.min(b.a*k,b.max??Infinity);k=k||1;all+=v;n+=k;over+=b.over;late+=b.late}
   return{all,n,over,late}}
-// Available balance: what is in your accounts, minus what you owe. With no accounts yet, it is this month's income minus expenses.
-const linked=()=>K('a').length>0,available=p=>linked()?total('a')-shortDebt():sum(inMonth(p,'i'))-sum(inMonth(p,'e'));
+// Available balance: what is in your accounts, minus what you owe today. Instalments of later months are left out (laterInst). With no accounts yet, it is this month's income minus expenses.
+const laterInst=()=>K('d').filter(o=>o.k!=='Loan').reduce((n,o)=>n+Math.max(0,Math.min(balance(o),sum(instOf(o).map(t=>({a:instNow(t).left}))))),0);
+const linked=()=>K('a').length>0,available=p=>linked()?total('a')-shortDebt()+laterInst():sum(inMonth(p,'i'))-sum(inMonth(p,'e'));
 // Budgets: the bank's minimum payment for each credit card and BNPL, and what has been paid towards it in a month.
 const cards=()=>K('d').filter(o=>o.k!=='Loan'),paidTo=(o,p)=>K('t').filter(t=>t.to===o.id&&t.d.startsWith(p)).reduce((s,t)=>s+t.a,0);
 // This month's minimum is never more than what was owed. Nothing owed means nothing to pay.
