@@ -67,7 +67,7 @@ function ownMin(o,p,rest){const m=mode(o);if(o.mo?.p===p)return Math.min(rest,o.
   const b=billed(o,p,rest);return Math.min(rest,m==='f'?b:Math.min(b,Math.max(Math.round(b*.05),floorOf(o))))}
 // Estimated interest for a month on the part of the statement that is not paid. Instalments are left out, because they carry no card interest.
 function cardInterest(o){const r=aprOf(o);if(!r||balance(o)<=0)return null;const p=refMonth(o),t=ymd(new Date()),rest=Math.max(0,balance(o)-instAfter(o,p,t)),s=o.day?stmt(o,p):t,b=billed(o,p,rest),m=ownMin(o,p,rest);
-  const paid=s>=t?0:K('t').reduce((n,x)=>x.to===o.id&&x.d>s?n+x.a:n,0),left=Math.max(0,Math.min(b-Math.max(m,paid),rest));return{r,left,min:paid<=m,a:Math.round(left*r/1200)}}
+  const P=s>=t?[]:K('t').filter(x=>x.to===o.id&&x.d>s),all=sum(P),paid=all-(P.some(x=>x.sp)?P.reduce((n,x)=>n+(x.sp?.i||0),0):Math.min(all,instIn(o,p))),left=Math.max(0,Math.min(b-Math.max(m,paid),rest));return{r,left,min:paid<=m,a:Math.round(left*r/1200)}}
 const refMonth=o=>{const y=ymd(new Date()),n=instOf(o).flatMap(shares).map(s=>s.d).filter(d=>d>=y).sort()[0];return(debtDue(o)||n||y).slice(0,7)};
 const stepMonth=(s,n,dd)=>{const d=day(s),y=d.getFullYear(),m=d.getMonth()+n;return ymd(new Date(y,m,Math.min(dd||d.getDate(),new Date(y,m+1,0).getDate())))};
 // What was owed at the end of a given day.
