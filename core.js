@@ -74,8 +74,9 @@ const stepMonth=(s,n,dd)=>{const d=day(s),y=d.getFullYear(),m=d.getMonth()+n;ret
 const owedAt=(o,d)=>balance(o)-K('t').reduce((s,t)=>t.d<=d?s:s+(t.acc===o.id?(t.ty==='i'?-t.a:t.a):0)-(t.to===o.id?t.a:0),0);
 // Next due date of a debt. Each month needs one payment: made on time, or late. The oldest month still unpaid stays due until it is paid,
 // so a missed payment never disappears when a new month starts. Months when nothing was owed are skipped.
-function debtDue(o){if(!o.day||balance(o)<=0)return'';const t=ymd(new Date()),m=t.slice(0,8)+'01',P=K('t').filter(p=>p.to===o.id&&p.d<=t).map(p=>p.d).sort();
-  const cr=[o.cr||'',o.k==='Loan'&&o.first||''].sort()[1];let d=stepMonth(m,-3,o.day);while(cr?d<cr:d<t.slice(0,8))d=stepMonth(d,1,o.day);let from=stepMonth(d,-1,o.day);
+function debtDue(o){if(!o.day||balance(o)<=0)return'';const t=ymd(new Date()),m=t.slice(0,8)+'01',P=K('t').filter(p=>p.to===o.id&&p.d<=t&&!o.nx?.s?.includes(p.id)).map(p=>p.d).sort();
+  // nx = the next due date copied from the bank app, with the payments the bank had already counted then
+  const cr=[o.cr||'',o.k==='Loan'&&o.first||'',o.k==='Loan'&&o.nx?.d||''].sort()[2];let d=stepMonth(m,-3,o.day);while(cr?d<cr:d<t.slice(0,8))d=stepMonth(d,1,o.day);let from=stepMonth(d,-1,o.day);
   for(let n=0;n<12;n++){const next=()=>{from=d;d=stepMonth(d,1,o.day)};
     while(P.length&&P[0]<=from)P.shift();
     if(P.length&&P[0]<=d){while(P.length&&P[0]<=d)P.shift();next();continue}

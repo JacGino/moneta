@@ -130,7 +130,7 @@ dialog{margin:auto;width:min(560px,calc(100% - 2*max(12px,calc(var(--sr,0px) - 1
 @media(min-width:700px){.grid>.card.full{grid-column:1/-1}}
 /* Total cards: the state colour sits at the top and fades down into the card, like Folio's Connection Charge total. Same colours in every theme. */
 .card.t-red{--t:#FFD3DA}.card.t-green{--t:#C9F0D8}.card.t-blue{--t:#CBE4FF}.bal.t-over{--t:#FFB3B3}.card[class*=" t-"]{background:linear-gradient(180deg,var(--t),var(--card))}.bal .ovr{color:#7A1F16;font-weight:600}.bal .ovr b{font-size:inherit;letter-spacing:0}
-.s-bal .soft{font-size:12px}@media(min-width:700px){.grid>.s-bal{padding-block:9px}.s-bal>div:last-child{line-height:1.25}}
+.s-bal .soft{font-size:12px}@media(min-width:700px){.grid>.s-bal{padding-block:9px}.s-bal>div:last-of-type{line-height:1.25}}
 /* Duo outer screen: the pop-up sits slightly left, so it never touches the clock column */
 @media(min-width:440px) and (max-width:699px){.rr dialog{translate:calc(var(--sr,0px)*-.22) 0}}
 .num.wr{white-space:normal}
@@ -153,4 +153,34 @@ dialog{margin:auto;width:min(560px,calc(100% - 2*max(12px,calc(var(--sr,0px) - 1
 .brand span,.lklogo span{color:#303A32}
 /* payments left on a short loan, numbered like the lender's app */
 .card>.rows.lpl{flex:none;margin-top:12px;border-top:1px solid var(--line)}.lpl .rw+.rw{border-top:1px solid var(--line)}
-.ring{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(closest-side,var(--card) calc(100% - 4px),transparent calc(100% - 3px)),conic-gradient(var(--sage) var(--p),var(--line) 0)}.rw .ring b{font-size:12px;overflow-wrap:normal}
+.pring{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(closest-side,var(--card) calc(100% - 4px),transparent calc(100% - 3px)),conic-gradient(var(--sage) var(--p),var(--line) 0)}.rw .pring b{font-size:12px;overflow-wrap:normal}
+/* ---------- arrange and resize cards (layout.js), same look as Folio ---------- */
+#view>.grid>*{position:relative}
+@media(pointer:coarse){#view>.grid>*{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}}
+.cl-move{cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none}.cl-move::after{content:"";position:absolute;inset:2px;border:2px dashed var(--sage);border-radius:inherit;pointer-events:none;z-index:4}.dg.cl-move::after{border-radius:var(--ri);inset:-2px}
+.cl-move *{touch-action:pan-y}.cl-lift{z-index:60!important;box-shadow:0 18px 40px rgb(0 0 0/.22)!important;opacity:.94;pointer-events:none;transition:none!important}.cl-grab{cursor:grab}
+.cl-before{box-shadow:-5px 0 0 0 var(--sage),0 -5px 0 0 var(--sage)!important}.cl-after{box-shadow:5px 0 0 0 var(--sage),0 5px 0 0 var(--sage)!important}
+.cl-dragging,.cl-dragging *{-webkit-user-select:none!important;user-select:none!important}
+.clh{position:absolute;z-index:6;background:var(--card);border:1px solid rgb(var(--sh)/.3);box-shadow:0 2px 6px rgb(0 0 0/.2);touch-action:none!important;border-radius:8px}.clh::before{content:"";position:absolute;inset:-2px}.clh-r::before{inset:-10px -2px -10px -12px}.clh-l::before{inset:-10px -12px -10px -2px}.clh-t::before{inset:-2px -10px -10px}.clh-b::before{inset:-10px -10px -2px}.clh-rb::before{inset:-10px -2px -2px -10px}.clh-lb::before{inset:-10px -10px -2px -2px}.clh-rt::before{inset:-2px -2px -10px -10px}.clh-lt::before{inset:-2px -10px -10px -2px}
+.clh-l,.clh-r{top:50%;width:14px;height:min(48px,56%);translate:0 -50%;cursor:ew-resize}.clh-l{left:3px}.clh-r{right:3px}.clh-t,.clh-b{left:50%;width:min(56px,36%);height:14px;translate:-50% 0;cursor:ns-resize}.clh-t{top:3px}.clh-b{bottom:3px}
+.clh-lt,.clh-rt,.clh-lb,.clh-rb{width:20px;height:20px;border-radius:50%;border:3px solid var(--sage);cursor:nwse-resize}.clh-lt{left:3px;top:3px}.clh-rt{right:3px;top:3px;cursor:nesw-resize}.clh-lb{left:3px;bottom:3px;cursor:nesw-resize}.clh-rb{right:3px;bottom:3px}
+.cl-hov:not(.cl-move)>.clh{visibility:hidden}.cl-hov[data-hz=l]>.clh-l,.cl-hov[data-hz=r]>.clh-r,.cl-hov[data-hz=t]>.clh-t,.cl-hov[data-hz=b]>.clh-b,.cl-hov[data-hz=tl]>.clh-lt,.cl-hov[data-hz=tr]>.clh-rt,.cl-hov[data-hz=bl]>.clh-lb,.cl-hov[data-hz=br]>.clh-rb{visibility:visible!important}
+.cl-hov[data-hz=l],.cl-hov[data-hz=r]{cursor:ew-resize}.cl-hov[data-hz=t],.cl-hov[data-hz=b]{cursor:ns-resize}.cl-hov[data-hz=tl],.cl-hov[data-hz=br]{cursor:nwse-resize}.cl-hov[data-hz=tr],.cl-hov[data-hz=bl]{cursor:nesw-resize}
+/* while arranging, the bar steps aside and there is room under the last card */
+.led .tabs{display:none!important}.led .page{padding-bottom:calc(160px + env(safe-area-inset-bottom))!important}
+/* taller cards spread their contents; narrow ones stack them */
+.lh{display:flex;flex-direction:column}.lh.stat,.lh.bal{flex-direction:row}.lh>.rows{flex:1;display:flex;flex-direction:column}.lh>.rows>.rw{flex:1 1 auto;max-height:none}.lh>.dn,.lh>.chart{flex:1}.lh>.chart .yax,.lh>.chart .bars{height:auto;min-height:140px;align-items:stretch}.lh>.chart .bars button{height:auto}.lh>.chart{grid-template-rows:minmax(140px,1fr) auto}.lh>.act{margin-top:auto;padding-top:12px}
+.card.nar{padding-inline:14px}.card.nar:has(>.chart){padding:18px 20px 24px}.nar .rw{flex-wrap:wrap;column-gap:8px;row-gap:0}.nar .rw>.ic{display:none}.nar .rw>span:nth-child(2){flex:1 1 100%}.nar .rw .split,.nar>.split,.nar .ch,.nar .act{flex-wrap:wrap}.nar .big{font-size:18px;letter-spacing:-.02em}.nar .act>button{flex:1 1 100%}.nar.bal b,.nar.stat b{font-size:clamp(14px,3.6vw,18px)}.nar.stat{padding-inline:12px;gap:6px}.nar.stat>.ic{display:none}.nar.stat>div{padding-left:4px}
+.nar .dn{flex-direction:column;align-items:stretch}.nar .dn .ring{align-self:center;width:112px}.nar .tiles{gap:6px}.nar .num.wr,.nar p .num{white-space:normal}.nar.cal .dd button{height:30px;font-size:12px}
+.ov.noside{grid-template-columns:repeat(12,minmax(0,1fr))}.ov.noside>.cal{grid-column:span 12;grid-row:auto}.ov.noside>.sc,.ov.noside>.o3{grid-column:span 12}
+.ov>.cal.cv{display:flex;flex-direction:column}.cal.cv .cd{border-top:1px solid var(--line);padding-top:10px}.cal.cv .dd{flex:none}
+.ov>.cal.ch4{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,2.1fr) minmax(0,1.6fr) minmax(0,1.5fr);grid-template-rows:auto 1fr auto;column-gap:26px;row-gap:4px;align-items:start}.ch4 .clk{grid-row:1/3;align-self:center}.ch4 .wd{grid-column:2}.ch4 .dd{grid-column:2;grid-row:2/4}.ch4 .cd{grid-column:3;grid-row:1/4;border:0;padding:0}.ch4 .cm{grid-column:4}.ch4 .key2{grid-column:1;grid-row:3}
+@media(prefers-reduced-motion:no-preference){.led .cl-move:not(.cl-lift){transition:box-shadow .12s}}
+.stat>.clh-t,.bal>.clh-t,.stat>.clh-lt,.bal>.clh-lt,.stat>.clh-rt,.bal>.clh-rt{display:none}.stat>.clh-b,.bal>.clh-b{height:9px;bottom:2px}.stat>.clh-l,.stat>.clh-r,.bal>.clh-l,.bal>.clh-r{width:11px}.tiles.cl-move::after{border-radius:var(--ri);inset:-3px}
+#layok{display:none;position:fixed;z-index:70;right:max(14px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 14px);min-height:52px;padding:0 26px;border-radius:26px;font-size:16px}.led #layok{display:block}.led.cl-dragging #layok{opacity:.25}
+.led #toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+.rr #layok{right:var(--rx)}
+/* cards that share one limit, inside one box */
+.sub{border-top:1px solid var(--line);margin-top:14px;padding-top:8px}.sub .ch{margin:0}.sub h3{margin:0;font-size:15px;overflow-wrap:anywhere}.sa{font-size:18px;font-weight:600}.sub .act{margin-top:8px}
+@media(min-width:700px){.shr.full{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));column-gap:28px;align-content:start}.shr.full>:not(.sub){grid-column:1/-1}}
+.card.nar.shr{padding:18px 18px 26px}
