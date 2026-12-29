@@ -186,3 +186,4 @@ dialog{margin:auto;width:min(560px,calc(100% - 2*max(12px,calc(var(--sr,0px) - 1
 .card.nar.shr{padding:18px 18px 26px}
 .hl{display:flex;flex:none;gap:10px}#hl .day{gap:10px;flex-wrap:wrap}#hl .day .num{white-space:pre}
 .sa .soft{font-weight:400}
+.cd{grid-template-columns:minmax(0,1fr)}.cd .split>*{min-width:0}.cd .split>.num{flex:none}.key2{column-gap:12px}.key2 span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}

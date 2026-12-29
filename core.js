@@ -48,17 +48,18 @@ const total=y=>K(y).reduce((s,o)=>s+balance(o),0);
 // spending counts one share a month, from the first payment date. stop = settled early, so everything left counts on that day.
 // Credit cards round each month to the nearest sen, as on the UOB statement (3,799.00 / 18 = 211.06). The last month takes the difference.
 const per=(a,n,acc)=>{const r=Math.round(a/n);return db.items[acc]?.k==='Credit card'&&r*(n-1)<=a?r:Math.floor(a/n)};
+// inst.v lists each month's amount when they differ (TikTok PayLater). inst.q = months already paid before the plan was added here: they are not spending and not due.
 // inst.m keeps the lender's own monthly amount when it differs from the usual rounding.
 const perOf=t=>t.inst.m&&t.inst.m*(t.inst.n-1)<=t.a?t.inst.m:per(t.a,t.inst.n,t.acc);
-const shares=t=>{const {n,first,stop}=t.inst,b=perOf(t),S=[];for(let k=0;k<n;k++){const d=stepMonth(first,k,+first.slice(8)),a=k===n-1?t.a-b*(n-1):b;if(stop&&d>stop){S.push({k:k+1,d:stop,a:t.a-b*k,last:1});break}S.push({k:k+1,d,a})}return S};
-const inMonth=(p,ty)=>K('t').flatMap(t=>t.ty!==ty?[]:t.inst?shares(t).filter(s=>s.d.startsWith(p)&&s.d<=ymd(new Date())).map(s=>({...t,a:s.a,d:s.d,t:'00:00',iv:s.k})):t.d.startsWith(p)?[t]:[]);
+const shares=t=>{const {n,first,stop,v,q}=t.inst,b=perOf(t),S=[];for(let k=0;k<n;k++){const d=stepMonth(first,k,+first.slice(8)),a=v?.length===n?v[k]:k===n-1?t.a-b*(n-1):b;if(stop&&d>stop){S.push({k:k+1,d:stop,a:t.a-b*k,last:1});break}S.push({k:k+1,d,a,...(k<(q||0)?{q:1}:{})})}return S};
+const inMonth=(p,ty)=>K('t').flatMap(t=>t.ty!==ty?[]:t.inst?shares(t).filter(s=>!s.q&&s.d.startsWith(p)&&s.d<=ymd(new Date())).map(s=>({...t,a:s.a,d:s.d,t:'00:00',iv:s.k})):t.d.startsWith(p)?[t]:[]);
 const instOf=o=>K('t').filter(t=>t.inst&&t.ty==='e'&&t.acc===o.id);
 // Where an instalment is now: months reached, what is not billed yet, monthly amount and end date.
 // A month is also reached when its instalment was paid early: sp on a payment says how much of it was for the instalments of month p.
-function instPaid(t){const o=db.items[t.acc];const y=ymd(new Date());if(!o)return[shares(t).filter(s=>s.d<=y).length,false];const P={};for(const x of K('t'))if(x.to===o.id&&x.sp)P[x.sp.p]=(P[x.sp.p]||0)+x.sp.i;let k=0,pd=false;for(const s of shares(t)){const p=s.d.slice(0,7),c=!!P[p]&&P[p]+5>=instIn(o,p);if(!c&&s.d>y)break;k++;pd=c}return[k,pd]}
-function instNow(t){const S=shares(t),[k,pd]=instPaid(t);return{k,pd,n:t.inst.n,left:S.slice(k).reduce((s,x)=>s+x.a,0),m:perOf(t),first:S[0].d,end:S.at(-1).d,done:k>=S.length}}
-const instIn=(o,p)=>instOf(o).reduce((s,t)=>s+shares(t).filter(x=>x.d.startsWith(p)).reduce((s,x)=>s+x.a,0),0);
-const instAfter=(o,p,by)=>instOf(o).reduce((s,t)=>t.d>by?s:s+shares(t).filter(x=>x.d.slice(0,7)>=p).reduce((s,x)=>s+x.a,0),0);
+function instPaid(t){const o=db.items[t.acc];const y=ymd(new Date());if(!o)return[shares(t).filter(s=>s.d<=y).length,false];const P={};for(const x of K('t'))if(x.to===o.id&&x.sp)P[x.sp.p]=(P[x.sp.p]||0)+x.sp.i;let k=0,pd=false;for(const s of shares(t)){if(s.q){k++;pd=true;continue}const p=s.d.slice(0,7),c=!!P[p]&&P[p]+5>=instIn(o,p);if(!c&&s.d>y)break;k++;pd=c}return[k,pd]}
+function instNow(t){const S=shares(t),[k,pd]=instPaid(t);return{k,pd,n:t.inst.n,left:S.slice(k).reduce((s,x)=>s+x.a,0),m:(S[k]||S.at(-1)).a,first:S[0].d,end:S.at(-1).d,done:k>=S.length}}
+const instIn=(o,p)=>instOf(o).reduce((s,t)=>s+shares(t).filter(x=>!x.q&&x.d.startsWith(p)).reduce((s,x)=>s+x.a,0),0);
+const instAfter=(o,p,by)=>instOf(o).reduce((s,t)=>t.d>by?s:s+shares(t).filter(x=>!x.q&&x.d.slice(0,7)>=p).reduce((s,x)=>s+x.a,0),0);
 // What must be paid on a debt in a month: the card's own minimum (or all of the rest, if none is set) plus that month's instalments. Never more than is owed.
 function dueAmt(o,p,owed=balance(o),by=ymd(new Date())){const rest=Math.max(0,owed-instAfter(o,p,by));return Math.max(0,Math.min(owed,ownMin(o,p,rest)+instIn(o,p)))}
 // How a card sets its minimum: '5' = 5% of the statement, 'x' = a typed amount, 'f' = the whole bill (Atome Card). mo = the exact amount typed for one month.
@@ -111,9 +112,16 @@ const laterInst=()=>K('d').filter(o=>o.k!=='Loan').reduce((n,o)=>n+Math.max(0,Ma
 const linked=()=>K('a').length>0,afterDebt=()=>total('a')-shortDebt()+laterInst(),available=p=>linked()?total('a'):sum(inMonth(p,'i'))-sum(inMonth(p,'e'));
 // Budgets: the bank's minimum payment for each credit card and BNPL, and what has been paid towards it in a month.
 const cards=()=>K('d').filter(o=>o.k!=='Loan'),paidTo=(o,p)=>K('t').filter(t=>t.to===o.id&&t.d.startsWith(p)).reduce((s,t)=>s+t.a,0);
+// The bill being paid now on a card that follows its statement: the one already missed, else the next due date once its statement is out, else the one just passed.
+// Paid counts from the due date before it, so a payment on 25 Dec belongs to the bill due 12 Jan.
+function curBill(o){const t=ymd(new Date());if(!o.day)return null;let d=stepMonth(t.slice(0,8)+'01',0,o.day);if(d<t)d=stepMonth(d,1,o.day);const late=debtDue(o);
+  if(late&&late<t)d=late;else if(stmt(o,d.slice(0,7))>t)d=stepMonth(d,-1,o.day);
+  const p=d.slice(0,7),from=stepMonth(d,-1,o.day),paid=K('t').filter(x=>x.to===o.id&&x.d>from&&x.d<=t&&!o.nx?.s?.includes(x.id)).reduce((s,x)=>s+x.a,0);return{p,d,paid,need:dueAmt(o,p,balance(o)+paid)}}
+// Viewing this month shows the current bill; other months show what was due then.
+const billOf=(o,p)=>{const b=(mode(o)!=='x'||!o.min&&instOf(o).length)&&curBill(o);return b&&(p===ymd(new Date()).slice(0,7)||p===b.p)?b:{p,d:'',paid:paidTo(o,p),need:minDue(o,p)}};
 // This month's minimum is never more than what was owed. Nothing owed means nothing to pay.
 const minDue=(o,p)=>mode(o)!=='x'?p===ymd(new Date()).slice(0,7)?dueAmt(o,p,balance(o)+paidTo(o,p)):(o.cr||'')>p+'-31'?0:(b=>ownMin(o,p,b)+instIn(o,p))(o.day?Math.max(0,owedAt(o,stmt(o,p))-instAfter(o,p,stmt(o,p))):balance(o)):p===ymd(new Date()).slice(0,7)?o.min?dueAmt(o,p,balance(o)+paidTo(o,p)):Math.max(0,Math.min(instIn(o,p),balance(o)+paidTo(o,p))):(o.min&&(paidTo(o,p)||(o.cr||'')<=p+'-31')?o.min:0)+instIn(o,p);
-function minimums(p){let need=0,paid=0;for(const o of cards()){const m=minDue(o,p);need+=m;paid+=Math.min(m,paidTo(o,p))}return{need,paid,left:need-paid}}
+function minimums(p){let need=0,paid=0;for(const o of cards()){const b=billOf(o,p);need+=b.need;paid+=Math.min(b.need,b.paid)}return{need,paid,left:need-paid}}
 function summary(){const p=ymd(new Date()).slice(0,7),i=sum(inMonth(p,'i')),e=sum(inMonth(p,'e')),ml=minimums(p).left,n=upcoming()[0];
   return`Available balance: ${rm(available(p))}. This month: income ${rm(i)}, expenses ${rm(e)}.`+(ml?` Minimum payments left: ${rm(ml)}.`:'')+(linked()&&shortDebt()?` After cards and BNPL: ${rm(afterDebt())}.`:'')+(K('d').length?` Debt: ${rm(total('d'))}.`:'')+(n?` Next bill: ${n.n}, ${rm(n.a)}, due ${day(n.d).toLocaleDateString('en-MY',{day:'numeric',month:'long'})}.`:'')}
 

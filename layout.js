@@ -19,7 +19,7 @@ function laySave(p){const a=layAll();if(p)a[tab()]=p;else delete a[tab()];put({i
 function layItems(){const G=document.querySelector('#view>.grid');if(!G)return null;const t=tab(),L=[];let z='',n=0;
   for(const el of G.children){const id=el.querySelector('[data-act=editdebt],[data-act=editgoal]')?.dataset.id,card=el.matches('.card');let head=false,k='';
     if(t==='debt'){if(el.matches('.dseg')){z='G';head=true;k='seg'}else if(el.matches('.dg')){if(z!=='G')z=el.querySelector('[data-k]').dataset.k;head=true;k='hd-'+z}else if(z&&!id&&el.querySelector('h2'))z=''}
-    k||=id?'i:'+id:el.matches('.cal')?'cal':el.matches('.addbig')?'add':el.matches('.tiles')?'tiles':t==='reports'?'r'+n:el.matches('.bal')?'total':el.matches('.s-in')?'in':el.matches('.s-out')?'out':el.matches('.sc')?'sc':card&&el.querySelector('h2')?'h:'+el.querySelector('h2').textContent:'x'+(z||n);
+    k||=id?'i:'+id:el.matches('.cal')?'cal':el.matches('.addbig')?'add':el.matches('.tiles')?'tiles':t==='reports'?'r'+n:el.matches('.bal')?'total':el.matches('.s-in')?'in':el.matches('.s-out')?'out':el.matches('.sc')?'sc':card&&el.querySelector('h2')?'h:'+el.querySelector('h2').textContent.replace('Minimum payments','Budgets'):'x'+(z||n);
     L.push({el,k,z,head,card,n:n++})}
   return{G,L}}
 const laySpan=(it,c)=>Math.max(1,Math.min(12,Math.round((it.el.offsetWidth+c.gap)/c.step)));
