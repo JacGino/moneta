@@ -145,6 +145,9 @@ function parse(text){
   // UOB: "Payment of MYR 10.00 is received from NAME to your UOB A/C or Card ending 1234". A card payment lowers the debt; its purchases were already counted.
   const paid=text.match(/Payment of (?:MYR|RM)\s*(\d[\d,]*(?:\.\d{1,2})?) is received from .+? to your UOB A\/C or Card/i);
   if(paid){card=card||'UOB Card';return{ty:'t',amt:money(paid[1]),mer:card+' payment',card,f:'Choose the account you paid from',note:''}}
+  // AmBank: "AmBank/-i: Purchase for MYR56.30 with card/-i **1234 on 29/12/2026 at SHOP. Call AmBank if you did not perform this." src marks it as a bank notice, see take().
+  const am=text.match(/Purchase for\s+([A-Z]{3})\s*(\d[\d,]*(?:\.\d{1,2})?)\s+with card\S*\s*\**\d*(?:\s+on\s+[\d\/.-]+)?(?:\s+at\s+(.+?))?(?:\.?\s*Call AmBank[\s\S]*|\.?\s*$)/i);
+  if(am){const my=/^(MYR|RM)$/i.test(am[1]),m=(am[3]||'').replace(/^(WL|SP|SQ|TST|PP)(\s*\*\s*|\s+)/i,'').trim().slice(0,60);return{ty:'e',amt:money(am[2]),mer:m||'Unknown',card:card||'AmBank',f:!my?'Paid in '+am[1].toUpperCase()+', change to ringgit':m?'':'No shop in the message, please add it',note:'',src:'am'}}
   // Bank texts often start with "RM0.00" (the SMS fee), so take the first amount above zero.
   for(const a of text.matchAll(/(?:RM|MYR)\s*(\d[\d,]*(?:\.\d{1,2})?)/gi))if(amt=money(a[1]))break;
   if(/\b(received|credited|refund|diterima|dikreditkan|reversal)\b/i.test(text))ty='i';
@@ -180,6 +183,10 @@ function take(i){const id='g'+i.id;if(db.items[id])return 0;const p=parse(i.body
     if(c?.y==='d'&&c.k!=='Loan'){const fee=pct?Math.round(p.amt*pct/100*n/12):mon?Math.max(0,mon*n-p.amt):0;t.a=p.amt+fee;t.inst={n,first:stepMonth(t.d,1,c.day||0),fee};
       if(!t.f&&(pct>40||(mon&&(mon*n<p.amt*.97||mon*n>p.amt*2))))t.f='Check the monthly payment or interest'}
     else t.f=t.f||`Choose the card for this ${n} month instalment`}
+  // A shop tap reaches MONETA twice: from Apple Pay and from the bank's notice. The first one stays, the second is dropped. sr = shop as in the notice, sm = already matched.
+  if(p.src)t.sr=p.mer;
+  if(p.amt&&p.ty==='e'&&t.acc&&!t.inst){const o=K('t').find(o=>o.ty==='e'&&o.a===t.a&&o.acc===t.acc&&!o.inst&&!o.sm&&!!o.sr!==!!p.src&&Math.abs(new Date(o.d+'T'+o.t)-at)<18e5);
+    if(o){const own=o.sr&&o.m===o.sr;db.items[o.id]={...o,sm:1,u,...(own?{m:t.m,c:o.c||t.c,f:''}:{})};db.items[id]={id,x:1,u};return 0}}
   if(p.amt&&K('t').some(o=>o.a===t.a&&o.ty===p.ty&&Math.abs(new Date(o.d+'T'+o.t)-at)<6e5))t.f='Same amount within 10 minutes, may be a duplicate';
   db.items[id]=t;return 1}
 let busy=false,again=false,qt;
