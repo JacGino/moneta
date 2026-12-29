@@ -185,3 +185,4 @@ dialog{margin:auto;width:min(560px,calc(100% - 2*max(12px,calc(var(--sr,0px) - 1
 @media(min-width:700px){.shr.full{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));column-gap:28px;align-content:start}.shr.full>:not(.sub){grid-column:1/-1}}
 .card.nar.shr{padding:18px 18px 26px}
 .hl{display:flex;flex:none;gap:10px}#hl .day{gap:10px;flex-wrap:wrap}#hl .day .num{white-space:pre}
+.sa .soft{font-weight:400}
