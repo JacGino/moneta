@@ -115,7 +115,8 @@ const cards=()=>K('d').filter(o=>o.k!=='Loan'),paidTo=(o,p)=>K('t').filter(t=>t.
 // The bill being paid now on a card that follows its statement: the one already missed, else the next due date once its statement is out, else the one just passed.
 // Paid counts from the due date before it, so a payment on 25 Dec belongs to the bill due 12 Jan.
 function curBill(o){const t=ymd(new Date());if(!o.day)return null;let d=stepMonth(t.slice(0,8)+'01',0,o.day);if(d<t)d=stepMonth(d,1,o.day);const late=debtDue(o);
-  if(late&&late<t)d=late;else if(stmt(o,d.slice(0,7))>t)d=stepMonth(d,-1,o.day);
+  if(late&&late<t)d=late;else if(mode(o)!=='x'&&stmt(o,d.slice(0,7))>t)d=stepMonth(d,-1,o.day); // a PayLater already lists its next bill
+  if(mode(o)==='x'&&late>d&&dueAmt(o,d.slice(0,7))<=0)d=late; // nothing due on this date: go to the first one with an amount
   const p=d.slice(0,7),from=stepMonth(d,-1,o.day),paid=K('t').filter(x=>x.to===o.id&&x.d>from&&x.d<=t&&!o.nx?.s?.includes(x.id)).reduce((s,x)=>s+x.a,0);return{p,d,paid,need:dueAmt(o,p,balance(o)+paid)}}
 // Viewing this month shows the current bill; other months show what was due then.
 const billOf=(o,p)=>{const b=(mode(o)!=='x'||!o.min&&instOf(o).length)&&curBill(o);return b&&(p===ymd(new Date()).slice(0,7)||p===b.p)?b:{p,d:'',paid:paidTo(o,p),need:minDue(o,p)}};

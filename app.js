@@ -172,8 +172,8 @@ function accForm(id){const o=id?db.items[id]:{id:uid(),y:'a',k:'Bank'};form(id?'
 // Rough interest on a card, so the cost of paying only the minimum is clear.
 function intLine(o){const i=cardInterest(o);return!i||!i.a?'':`<p class="soft il">${i.min?`Pay only the minimum: about <b class="num">${rm(i.a)}</b> interest next month`:`About <b class="num">${rm(i.a)}</b> interest next month on the <span class="num">${rm(i.left)}</span> left`} (${i.r}% a year)</p>`}
 // Cards that share one limit carry the same lg. The limit is kept on each of them, and counted once in totals.
-// Atome Card (a card paid in full each month) does not take the profit and fees of its instalment plans from the limit.
-const feeLeft=o=>mode(o)!=='f'?0:sum(instOf(o).filter(t=>t.inst.fee&&t.a).map(t=>({a:Math.round(t.inst.fee*instNow(t).left/t.a)})));
+// Atome Card (a card paid in full each month) and BNPL do not take the profit and fees of their instalment plans from the limit.
+const feeLeft=o=>mode(o)!=='f'&&dkind(o)!=='PayLater'?0:sum(instOf(o).filter(t=>t.inst.fee&&t.a).map(t=>({a:Math.round(t.inst.fee*instNow(t).left/t.a)})));
 const usedOf=o=>balance(o)-feeLeft(o);
 function limitOf(o){const M=o.lg&&o.k!=='Loan'?K('d').filter(x=>x.lg===o.lg&&x.k!=='Loan'):[o];return{with:M.filter(x=>x.id!==o.id),used:M.reduce((s,x)=>s+usedOf(x),0),first:M[0]?.id===o.id}}
 const LT={'':'Personal loan',Car:'Car loan',House:'House loan',Motor:'Motorcycle loan',Study:'Education loan',Biz:'Business loan',Other:'Other loan'};
